@@ -1,0 +1,165 @@
+:root {
+  --yellow: #ffd84d;
+  --red: #ff344f;
+  --white: #f7f7ed;
+  --black: #070709;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 50% 30%, #1b1b24 0 18%, transparent 42%),
+    linear-gradient(160deg, #05050a, #17131f);
+  color: var(--white);
+  font-family: "DotGothic16", monospace;
+  image-rendering: pixelated;
+  overflow-x: hidden;
+}
+
+.game-shell {
+  width: min(720px, 96vw);
+  padding: 18px 0 12px;
+}
+
+.status-bar {
+  height: 44px;
+  display: grid;
+  grid-template-columns: 170px 1fr 70px;
+  align-items: center;
+  gap: 14px;
+  margin: 0 20px 8px;
+  letter-spacing: 1px;
+}
+
+.name { font-size: 18px; }
+.name span { color: #aaa; font-size: 13px; margin-left: 10px; }
+.hp-wrap { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.hp-wrap b { color: var(--yellow); }
+.hp-track { width: 200px; height: 16px; background: #3a1d24; border: 2px solid #151515; }
+.hp-fill { width: 100%; height: 100%; background: var(--yellow); transition: width .25s, background .25s; }
+.gold { text-align: right; }
+
+.battle-screen {
+  position: relative;
+  width: 720px;
+  max-width: 100%;
+  aspect-ratio: 720 / 460;
+  margin: 0 auto;
+  background: #050507;
+  border: 4px solid #090909;
+  box-shadow: 0 18px 60px #000b;
+  overflow: hidden;
+}
+
+canvas { display: block; width: 100%; height: 100%; }
+
+.dialog {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  bottom: 8%;
+  min-height: 118px;
+  padding: 22px 26px;
+  border: 5px solid var(--white);
+  background: #050507;
+  font-size: 20px;
+  line-height: 1.5;
+  z-index: 4;
+  white-space: pre-line;
+}
+
+.hidden { display: none !important; }
+
+.start-overlay, .result-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background:
+    linear-gradient(rgba(5,5,7,.3), rgba(5,5,7,.86)),
+    repeating-linear-gradient(0deg, transparent 0 3px, #ffffff08 3px 4px);
+  text-align: center;
+}
+
+.title-mark {
+  font-size: clamp(44px, 9vw, 72px);
+  color: var(--white);
+  text-shadow: 5px 5px 0 #4b3d75, -3px -3px 0 #c35b87;
+  letter-spacing: 4px;
+}
+.title-sub { margin: 12px 0 32px; color: #aaa5b6; }
+.start-button {
+  border: 3px solid var(--yellow);
+  background: #0b0b10;
+  color: var(--yellow);
+  font-family: inherit;
+  font-size: 18px;
+  padding: 12px 26px;
+  cursor: pointer;
+  box-shadow: 5px 5px 0 #000;
+}
+.start-button:hover, .start-button:focus { background: var(--yellow); color: #111; }
+.result-title { font-size: 36px; margin-bottom: 28px; }
+
+.action-bar {
+  width: 720px;
+  max-width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 12px auto 0;
+}
+.action {
+  height: 52px;
+  border: 3px solid #fff;
+  background: #09090c;
+  color: var(--white);
+  font-family: inherit;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.action:hover, .action.selected { border-color: var(--yellow); color: var(--yellow); }
+.instructions { color: #aaa5b6; text-align: center; font-size: 13px; line-height: 1.6; margin: 10px 0 0; }
+.icon { width: 22px; height: 22px; display: inline-block; position: relative; }
+.fight-icon { background: linear-gradient(135deg, transparent 42%, var(--yellow) 43% 57%, transparent 58%), linear-gradient(45deg, transparent 42%, var(--yellow) 43% 57%, transparent 58%); }
+.act-icon { border: 3px solid var(--yellow); border-radius: 50%; }
+.act-icon:after { content:""; position:absolute; width:5px;height:5px;background:var(--yellow);left:6px;top:5px; }
+.item-icon { border: 3px solid var(--yellow); width:18px; height:20px; }
+.mercy-icon { border: 3px solid var(--yellow); border-radius: 50% 50% 8px 8px; }
+
+.mobile-pad { display: none; }
+
+@media (max-width: 620px) {
+  body { align-content: start; }
+  .game-shell { padding-top: 8px; }
+  .status-bar { grid-template-columns: 120px 1fr 50px; margin: 0 8px 6px; }
+  .hp-track { width: 110px; }
+  .name { font-size: 15px; }
+  .action { height: 46px; font-size: 12px; gap: 5px; }
+  .dialog { font-size: 15px; min-height: 90px; padding: 14px 18px; }
+  .mobile-pad {
+    display: grid;
+    grid-template-columns: repeat(6, 44px);
+    justify-content: center;
+    gap: 5px;
+    margin-top: 8px;
+  }
+  .mobile-pad button {
+    width:44px;height:44px;border:2px solid #777;background:#15151b;color:white;font-family:inherit;
+    touch-action: none;
+  }
+  .mobile-pad .confirm { border-color: var(--yellow); color: var(--yellow); }
+  .mobile-pad .cancel { border-color: #f66; color: #f66; }
+}
