@@ -20,13 +20,16 @@
     { name: "ねらいうち", interval: 0.7 },
     { name: "三方向ショット", interval: 0.85 },
     { name: "すきまの壁", interval: 1.25 },
+    { name: "流れるリフト", interval: 0.65 },
+    { name: "クロスランス", interval: 0.8 },
   ];
   const spinAttack = { name: "洗濯機スピン", interval: 1.7 };
   const keys = new Set();
   let running = false, phase = "menu", hp = 20, maxHp = 20, gold = 0;
   let battleTime = 0, attackTime = 0, playerInvincible = 0, enemyHp = enemyMaxHp;
   let bullets = [], sparks = [], turnCount = 0;
-  let currentEnemyAction;
+  let currentEnemyAction, normalActionIndex = 0, spinUsed = false;
+  let lifts = [], liftTimer = 0, liftShotCount = 0;
   let spinCenter = { x: 360, y: 296 }, spinWarning = null;
   let menuIndex = 0, menuItems = [], frame = 0, actionIndex = 0, spawnTimer = 0;
   const actionButtons = [...document.querySelectorAll(".action")];
@@ -53,6 +56,7 @@
     running = true;
     hp = 20; gold = 0; turnCount = 0;
     enemyHp = enemyMaxHp;
+    normalActionIndex = 0; spinUsed = false; lifts = [];
     playerInvincible = 0; keys.clear(); actionIndex = 0;
     updateHp(); updateEnemyHp(); goldText.textContent = "0";
     startOverlay.classList.add("hidden");
@@ -120,9 +124,19 @@
     bullets = [];
     spinCenter = { x: 360, y: 296 };
     spinWarning = null;
-    currentEnemyAction = enemyHp <= attackDamage
-      ? spinAttack
-      : enemyActions[(turnCount - 1) % enemyActions.length];
+    if (enemyHp <= attackDamage && !spinUsed) {
+      currentEnemyAction = spinAttack;
+      spinUsed = true;
+    } else {
+      currentEnemyAction = enemyActions[normalActionIndex];
+      normalActionIndex = (normalActionIndex + 1) % enemyActions.length;
+    }
+    lifts = [];
+    liftTimer = 0;
+    liftShotCount = 0;
+    if (currentEnemyAction === enemyActions[5]) {
+      lifts.push({ x: box.x + box.w, y: box.y + box.h - 42, w: 96, speed: 105 });
+    }
     if (currentEnemyAction === spinAttack) {
       spawnTimer = 0.6;
       for (const radius of [32, 70]) {
@@ -140,7 +154,8 @@
         }
       }
     }
-    const restriction = currentEnemyAction === spinAttack ? "（左右の端は進入禁止）" : "";
+    const restriction = currentEnemyAction === spinAttack ? "（左右の端は進入禁止）"
+      : currentEnemyAction === enemyActions[5] ? "（乗ると左に動く）" : "";
     enemyActionText.textContent = `敵の技：${currentEnemyAction.name}${restriction}　`;
   }
 
@@ -162,7 +177,7 @@
   }
 
   function spawnBullet() {
-    const pattern = (turnCount - 1) % enemyActions.length;
+    const pattern = enemyActions.indexOf(currentEnemyAction);
     if (pattern === 0) {
       bullets.push({ x: box.x + 20 + Math.random() * (box.w - 40), y: box.y - 10, vx: 0, vy: 170, r: 8 });
     } else if (pattern === 1) {
@@ -187,6 +202,21 @@
           bullets.push({ x: box.x + 25 + lane * 50, y: box.y - 10, vx: 0, vy: 115, r: 9 });
         }
       }
+    } else if (pattern === 5) {
+      if (liftShotCount % 2 === 0) {
+        bullets.push({ x: box.x + 20 + Math.random() * (box.w - 40), y: box.y + box.h + 10, vx: 0, vy: -145, r: 8 });
+      } else {
+        const fromRight = Math.floor(liftShotCount / 2) % 2 === 0;
+        bullets.push({
+          x: fromRight ? box.x + box.w + 10 : box.x - 10,
+          y: box.y + 20 + Math.random() * (box.h - 40),
+          vx: fromRight ? -145 : 145, vy: 0, r: 8,
+        });
+      }
+      liftShotCount++;
+    } else if (pattern === 6) {
+      bullets.push({ x: box.x - 10, y: box.y + 30, vx: 125, vy: 60, r: 8 });
+      bullets.push({ x: box.x + box.w + 10, y: box.y + box.h - 30, vx: -125, vy: -60, r: 8 });
     }
   }
 
@@ -253,14 +283,38 @@
 
     if (running && playerInvincible > 0) playerInvincible -= dt;
     if (phase === "dodge") {
+      if (currentEnemyAction === enemyActions[5]) {
+        liftTimer += dt;
+        if (liftTimer >= 2 && battleTime < 5) {
+          lifts.push({ x: box.x + box.w, y: box.y + box.h - 42, w: 96, speed: 105 });
+          liftTimer -= 2;
+        }
+        for (const lift of lifts) {
+          const wasOnLift = Math.abs(player.y + player.r - lift.y) < 1
+            && player.x + player.r > lift.x && player.x - player.r < lift.x + lift.w;
+          lift.x -= lift.speed * dt;
+          if (wasOnLift && !keys.has("ArrowUp")) player.x -= lift.speed * dt;
+        }
+        lifts = lifts.filter(lift => lift.x + lift.w > box.x);
+      }
       let dx = 0, dy = 0;
       if (keys.has("ArrowLeft")) dx--;
       if (keys.has("ArrowRight")) dx++;
       if (keys.has("ArrowUp")) dy--;
       if (keys.has("ArrowDown")) dy++;
       const len = Math.hypot(dx, dy) || 1;
+      const previousBottom = player.y + player.r;
       player.x += dx / len * player.speed * dt;
       player.y += dy / len * player.speed * dt;
+      if (dy >= 0) {
+        for (const lift of lifts) {
+          if (previousBottom <= lift.y && player.y + player.r >= lift.y
+            && player.x + player.r > lift.x && player.x - player.r < lift.x + lift.w) {
+            player.y = lift.y - player.r;
+            break;
+          }
+        }
+      }
       const sideMargin = currentEnemyAction === spinAttack ? spinSideMargin : 0;
       player.x = Math.max(box.x + sideMargin + player.r + 3, Math.min(box.x + box.w - sideMargin - player.r - 3, player.x));
       player.y = Math.max(box.y + player.r + 3, Math.min(box.y + box.h - player.r - 3, player.y));
@@ -408,6 +462,29 @@
       ctx.moveTo(spinWarning.x, box.y);
       ctx.lineTo(spinWarning.targetX, spinWarning.targetY);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    if (phase === "dodge" && lifts.length) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(box.x, box.y, box.w, box.h);
+      ctx.clip();
+      for (const lift of lifts) {
+        ctx.fillStyle = "#50627a";
+        ctx.fillRect(lift.x, lift.y, lift.w, 12);
+        ctx.fillStyle = "#a9eaff";
+        ctx.fillRect(lift.x, lift.y, lift.w, 4);
+        ctx.fillStyle = "#eaffff";
+        for (let x = lift.x + 14; x < lift.x + lift.w - 8; x += 24) {
+          ctx.beginPath();
+          ctx.moveTo(x, lift.y + 8);
+          ctx.lineTo(x + 7, lift.y + 5);
+          ctx.lineTo(x + 7, lift.y + 11);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
       ctx.restore();
     }
 
