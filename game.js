@@ -13,7 +13,7 @@
   const resultTitle = document.getElementById("resultTitle");
 
   const W = canvas.width, H = canvas.height;
-  const enemyMaxHp = 90, attackDamage = 10, spinSideMargin = 100;
+  const enemyMaxHp = 90, attackDamage = 10, spinSideMargin = 100, spearAttackDuration = 1.1;
   const enemyActions = [
     { name: "星の雨", interval: 0.35 },
     { name: "横風の刃", interval: 0.4 },
@@ -194,7 +194,7 @@
     frame++;
     if (running && phase === "cut") {
       attackTime += dt;
-      if (attackTime >= 0.55) {
+      if (attackTime >= spearAttackDuration) {
         enemyHp = Math.max(0, enemyHp - attackDamage);
         updateEnemyHp();
         sparks.push({ x: 360, y: 145, life: 28 });
@@ -337,31 +337,33 @@
     ctx.fillStyle = "#51435a";
     ctx.fillRect(-21, 33, 18, 7);
     ctx.fillRect(3, 33, 18, 7);
-    ctx.shadowColor = "#b56dff";
-    ctx.shadowBlur = 7;
-    ctx.fillStyle = "#78609e";
-    ctx.fillRect(30, -59, 6, 100);
-    ctx.fillStyle = "#d9ad54";
-    ctx.fillRect(21, -61, 24, 5);
-    ctx.fillRect(24, -65, 4, 8);
-    ctx.fillRect(38, -65, 4, 8);
-    ctx.fillStyle = "#c29aff";
+    ctx.shadowColor = "#c870ff";
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = "#ffca62";
+    ctx.fillRect(29, -59, 8, 100);
+    ctx.fillStyle = "#ffdc83";
+    ctx.fillRect(16, -64, 34, 6);
+    ctx.fillRect(17, -72, 5, 10);
+    ctx.fillRect(44, -72, 5, 10);
+    ctx.fillStyle = "#a873f4";
     ctx.beginPath();
-    ctx.moveTo(33, -96);
-    ctx.lineTo(19, -67);
+    ctx.moveTo(33, -108);
+    ctx.lineTo(14, -71);
     ctx.lineTo(33, -55);
-    ctx.lineTo(47, -67);
+    ctx.lineTo(52, -71);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = "#f4e5ff";
+    ctx.fillStyle = "#f9eaff";
     ctx.beginPath();
-    ctx.moveTo(33, -92);
+    ctx.moveTo(33, -103);
     ctx.lineTo(33, -60);
-    ctx.lineTo(23, -67);
+    ctx.lineTo(19, -71);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = "#f957aa";
-    ctx.fillRect(30, -64, 6, 6);
+    ctx.fillStyle = "#ff4f9d";
+    ctx.fillRect(28, -67, 10, 10);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(30, -66, 3, 4);
     ctx.restore();
   }
 
@@ -424,24 +426,28 @@
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(Math.atan2(b.vy, b.vx));
-      ctx.shadowColor = "#b86dff";
-      ctx.shadowBlur = 7;
-      ctx.fillStyle = "#725095";
-      ctx.fillRect(-b.r * 1.5, -2, b.r * 1.5, 4);
-      ctx.fillStyle = "#f3ca6d";
-      ctx.fillRect(-2, -b.r * 0.65, 3, b.r * 1.3);
-      ctx.fillStyle = "#bf85ff";
+      ctx.shadowColor = "#ae79ff";
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = "#ffce72";
+      ctx.fillRect(-b.r * 2.4, -2, b.r * 2.4, 4);
+      ctx.fillRect(-3, -b.r, 4, b.r * 2);
+      ctx.fillStyle = "#b37bff";
       ctx.beginPath();
-      ctx.moveTo(b.r * 1.5, 0);
-      ctx.lineTo(0, -b.r * 0.85);
-      ctx.lineTo(-b.r * 0.2, 0);
-      ctx.lineTo(0, b.r * 0.85);
+      ctx.moveTo(b.r * 2, 0);
+      ctx.lineTo(0, -b.r);
+      ctx.lineTo(-b.r * 0.35, 0);
+      ctx.lineTo(0, b.r);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(0, -1, b.r, 2);
-      ctx.fillStyle = "#ff75c7";
-      ctx.fillRect(-3, -2, 4, 4);
+      ctx.fillStyle = "#fdf1ff";
+      ctx.beginPath();
+      ctx.moveTo(b.r * 1.8, 0);
+      ctx.lineTo(0, -b.r * 0.7);
+      ctx.lineTo(0, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#ff63b1";
+      ctx.fillRect(-4, -3, 6, 6);
       ctx.restore();
     });
 
@@ -452,38 +458,38 @@
       ctx.fillRect(player.x - 3, player.y - 7, 6, 6);
     }
     if (phase === "cut") {
-      const progress = Math.min(attackTime / 0.55, 1);
+      const progress = Math.min(attackTime / 0.75, 1);
       const tipY = player.y - 15 + (150 - (player.y - 15)) * progress;
       ctx.save();
-      ctx.shadowColor = "#69e7ff";
-      ctx.shadowBlur = 16;
-      ctx.fillStyle = "#90704d";
-      ctx.fillRect(356, tipY + 27, 8, 84);
-      ctx.fillStyle = "#ffd870";
-      ctx.fillRect(340, tipY + 31, 40, 6);
-      ctx.fillRect(340, tipY + 25, 5, 8);
-      ctx.fillRect(375, tipY + 25, 5, 8);
-      ctx.fillRect(356, tipY + 61, 8, 3);
-      ctx.fillRect(356, tipY + 81, 8, 3);
-      ctx.fillStyle = "#63d9f1";
+      ctx.shadowColor = "#45ddff";
+      ctx.shadowBlur = 20;
+      ctx.fillStyle = "#e7ae4a";
+      ctx.fillRect(355, tipY + 39, 10, 90);
+      ctx.fillStyle = "#fff0a5";
+      ctx.fillRect(333, tipY + 43, 54, 7);
+      ctx.fillRect(333, tipY + 32, 6, 13);
+      ctx.fillRect(381, tipY + 32, 6, 13);
+      ctx.fillRect(355, tipY + 76, 10, 4);
+      ctx.fillRect(355, tipY + 99, 10, 4);
+      ctx.fillStyle = "#41cce8";
       ctx.beginPath();
       ctx.moveTo(360, tipY);
-      ctx.lineTo(342, tipY + 27);
-      ctx.lineTo(360, tipY + 41);
-      ctx.lineTo(378, tipY + 27);
+      ctx.lineTo(337, tipY + 38);
+      ctx.lineTo(360, tipY + 55);
+      ctx.lineTo(383, tipY + 38);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = "#e8ffff";
       ctx.beginPath();
       ctx.moveTo(360, tipY + 3);
-      ctx.lineTo(360, tipY + 36);
-      ctx.lineTo(346, tipY + 27);
+      ctx.lineTo(360, tipY + 50);
+      ctx.lineTo(342, tipY + 38);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = "#ff84d1";
-      ctx.fillRect(356, tipY + 30, 8, 8);
-      ctx.fillStyle = "#fff4ff";
-      ctx.fillRect(358, tipY + 31, 2, 3);
+      ctx.fillStyle = "#ff54aa";
+      ctx.fillRect(354, tipY + 42, 12, 12);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(356, tipY + 43, 4, 5);
       ctx.restore();
     }
     ctx.fillStyle = "#ffd84d";
