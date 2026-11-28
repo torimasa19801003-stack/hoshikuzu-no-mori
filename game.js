@@ -13,7 +13,7 @@
   const resultTitle = document.getElementById("resultTitle");
 
   const W = canvas.width, H = canvas.height;
-  const enemyMaxHp = 80, attackDamage = 10;
+  const enemyMaxHp = 100, attackDamage = 10;
   const enemyActions = [
     { name: "星の雨", interval: 0.35 },
     { name: "横風の刃", interval: 0.4 },
@@ -23,7 +23,7 @@
   ];
   const keys = new Set();
   let running = false, phase = "menu", hp = 20, maxHp = 20, gold = 0;
-  let battleTime = 0, playerInvincible = 0, enemyHp = enemyMaxHp;
+  let battleTime = 0, attackTime = 0, playerInvincible = 0, enemyHp = enemyMaxHp;
   let bullets = [], sparks = [], turnCount = 0;
   let menuIndex = 0, menuItems = [], frame = 0, actionIndex = 0, spawnTimer = 0;
   const actionButtons = [...document.querySelectorAll(".action")];
@@ -97,17 +97,7 @@
   function confirmMenu() {
     if (phase === "fightMenu") {
       phase = "cut";
-      setTimeout(() => {
-        enemyHp = Math.max(0, enemyHp - attackDamage);
-        updateEnemyHp();
-        sparks.push({ x: 360, y: 145, life: 28 });
-        if (enemyHp === 0) endGame();
-        else {
-          showDialog(`攻撃！ 闇のルミィに ${attackDamage} ダメージ！`);
-          phase = "result";
-          setTimeout(startDodge, 900);
-        }
-      }, 380);
+      attackTime = 0;
     } else if (phase === "itemMenu") {
       const restored = Math.min(8, maxHp - hp);
       hp = Math.min(maxHp, hp + 8);
@@ -176,6 +166,20 @@
 
   function update(dt) {
     frame++;
+    if (running && phase === "cut") {
+      attackTime += dt;
+      if (attackTime >= 0.55) {
+        enemyHp = Math.max(0, enemyHp - attackDamage);
+        updateEnemyHp();
+        sparks.push({ x: 360, y: 145, life: 28 });
+        if (enemyHp === 0) endGame();
+        else {
+          showDialog(`槍で攻撃！ 闇のルミィに ${attackDamage} ダメージ！`);
+          phase = "result";
+          setTimeout(startDodge, 900);
+        }
+      }
+    }
     if (running && phase === "dodge") {
       battleTime += dt;
       spawnTimer += dt;
@@ -231,17 +235,44 @@
     const bob = Math.sin(frame / 22) * 3;
     ctx.save();
     ctx.translate(360, 147 + bob);
-    ctx.fillStyle = "#a34d76";
+    ctx.fillStyle = "#24192e";
+    ctx.fillRect(-21, -90, 42, 39);
+    ctx.fillRect(-25, -80, 50, 25);
+    ctx.fillStyle = "#e9c2a8";
+    ctx.fillRect(-17, -78, 34, 30);
+    ctx.fillRect(-7, -48, 14, 8);
+    ctx.fillStyle = "#24192e";
+    ctx.fillRect(-18, -82, 36, 11);
+    ctx.fillRect(-18, -74, 9, 8);
+    ctx.fillRect(9, -74, 9, 8);
+    ctx.fillStyle = "#b52f50";
+    ctx.fillRect(-12, -68, 6, 3);
+    ctx.fillRect(6, -68, 6, 3);
+    ctx.fillStyle = "#343048";
+    ctx.fillRect(-21, -42, 42, 51);
+    ctx.fillRect(-32, -37, 11, 40);
+    ctx.fillRect(21, -37, 11, 40);
+    ctx.fillStyle = "#a83b58";
+    ctx.fillRect(-21, -42, 42, 7);
+    ctx.fillRect(-4, -35, 8, 31);
+    ctx.fillStyle = "#e9c2a8";
+    ctx.fillRect(-32, 3, 10, 8);
+    ctx.fillRect(22, 3, 10, 8);
+    ctx.fillStyle = "#1c1b2b";
+    ctx.fillRect(-19, 9, 16, 29);
+    ctx.fillRect(3, 9, 16, 29);
+    ctx.fillStyle = "#51435a";
+    ctx.fillRect(-21, 33, 18, 7);
+    ctx.fillRect(3, 33, 18, 7);
+    ctx.fillStyle = "#a77a57";
+    ctx.fillRect(31, -59, 4, 100);
+    ctx.fillStyle = "#e7d8f1";
     ctx.beginPath();
-    ctx.moveTo(-38, 32); ctx.quadraticCurveTo(-55, 5, -31, -22);
-    ctx.quadraticCurveTo(-20, -42, 0, -36); ctx.quadraticCurveTo(22, -44, 31, -22);
-    ctx.quadraticCurveTo(55, 6, 38, 32); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#e8e3ff";
-    ctx.beginPath(); ctx.arc(-24, -18, 12, 0, Math.PI*2); ctx.arc(24, -18, 12, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = "#34304c";
-    ctx.beginPath(); ctx.arc(-24, -15, 5, 0, Math.PI*2); ctx.arc(24, -15, 5, 0, Math.PI*2); ctx.fill();
-    ctx.strokeStyle = "#34304c"; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(0, 23, 16, Math.PI + 0.15, -0.15); ctx.stroke();
+    ctx.moveTo(33, -83);
+    ctx.lineTo(24, -57);
+    ctx.lineTo(42, -57);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   }
 
@@ -264,15 +295,20 @@
       });
     }
 
-    ctx.fillStyle = "#ff344f";
     bullets.forEach(b => {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(Math.atan2(b.vy, b.vx));
+      ctx.fillStyle = "#cf85ff";
+      ctx.fillRect(-b.r, -2, b.r, 4);
+      ctx.fillStyle = "#f4d9ff";
       ctx.beginPath();
-      ctx.moveTo(b.x, b.y - b.r);
-      ctx.lineTo(b.x + b.r, b.y);
-      ctx.lineTo(b.x, b.y + b.r);
-      ctx.lineTo(b.x - b.r, b.y);
+      ctx.moveTo(b.r, 0);
+      ctx.lineTo(0, -b.r * 0.7);
+      ctx.lineTo(0, b.r * 0.7);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
     });
 
     if (playerInvincible <= 0 || Math.floor(frame / 5) % 2 === 0) {
@@ -280,6 +316,19 @@
       ctx.fillRect(player.x - 7, player.y - 9, 14, 18);
       ctx.fillStyle = "#fff";
       ctx.fillRect(player.x - 3, player.y - 7, 6, 6);
+    }
+    if (phase === "cut") {
+      const progress = Math.min(attackTime / 0.55, 1);
+      const tipY = player.y - 15 + (150 - (player.y - 15)) * progress;
+      ctx.fillStyle = "#bc7c3a";
+      ctx.fillRect(357, tipY + 18, 6, 65);
+      ctx.fillStyle = "#f7f7ed";
+      ctx.beginPath();
+      ctx.moveTo(360, tipY);
+      ctx.lineTo(348, tipY + 23);
+      ctx.lineTo(372, tipY + 23);
+      ctx.closePath();
+      ctx.fill();
     }
     ctx.fillStyle = "#ffd84d";
     sparks.forEach(s => { ctx.fillRect(s.x - 2, s.y - 2, 4, 4); });

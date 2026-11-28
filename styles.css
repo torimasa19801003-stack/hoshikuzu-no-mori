@@ -133,7 +133,8 @@ canvas { display: block; width: 100%; height: 100%; }
 .action:hover, .action.selected { border-color: var(--yellow); color: var(--yellow); }
 .instructions { color: #aaa5b6; text-align: center; font-size: 13px; line-height: 1.6; margin: 10px 0 0; }
 .icon { width: 22px; height: 22px; display: inline-block; position: relative; }
-.fight-icon { background: linear-gradient(135deg, transparent 42%, var(--yellow) 43% 57%, transparent 58%), linear-gradient(45deg, transparent 42%, var(--yellow) 43% 57%, transparent 58%); }
+.fight-icon { background: linear-gradient(135deg, transparent 45%, var(--yellow) 46% 54%, transparent 55%); }
+.fight-icon::after { content: ""; position: absolute; top: 0; right: 0; border-top: 9px solid var(--yellow); border-left: 9px solid transparent; }
 .item-icon { border: 3px solid var(--yellow); width:18px; height:20px; }
 
 .mobile-pad { display: none; }
