@@ -337,15 +337,20 @@
     ctx.fillStyle = "#51435a";
     ctx.fillRect(-21, 33, 18, 7);
     ctx.fillRect(3, 33, 18, 7);
-    ctx.fillStyle = "#a77a57";
-    ctx.fillRect(31, -59, 4, 100);
+    ctx.fillStyle = "#b89262";
+    ctx.fillRect(30, -59, 6, 100);
+    ctx.fillStyle = "#d9ad54";
+    ctx.fillRect(25, -59, 16, 5);
     ctx.fillStyle = "#e7d8f1";
     ctx.beginPath();
-    ctx.moveTo(33, -83);
-    ctx.lineTo(24, -57);
-    ctx.lineTo(42, -57);
+    ctx.moveTo(33, -91);
+    ctx.lineTo(21, -62);
+    ctx.lineTo(33, -55);
+    ctx.lineTo(45, -62);
     ctx.closePath();
     ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(32, -78, 2, 19);
     ctx.restore();
   }
 
@@ -408,15 +413,22 @@
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(Math.atan2(b.vy, b.vx));
-      ctx.fillStyle = "#cf85ff";
-      ctx.fillRect(-b.r, -2, b.r, 4);
+      ctx.shadowColor = "#b86dff";
+      ctx.shadowBlur = 7;
+      ctx.fillStyle = "#9469be";
+      ctx.fillRect(-b.r * 1.5, -2, b.r * 1.5, 4);
+      ctx.fillStyle = "#f3ca6d";
+      ctx.fillRect(-2, -b.r * 0.65, 3, b.r * 1.3);
       ctx.fillStyle = "#f4d9ff";
       ctx.beginPath();
-      ctx.moveTo(b.r, 0);
-      ctx.lineTo(0, -b.r * 0.7);
-      ctx.lineTo(0, b.r * 0.7);
+      ctx.moveTo(b.r * 1.35, 0);
+      ctx.lineTo(0, -b.r * 0.75);
+      ctx.lineTo(-b.r * 0.2, 0);
+      ctx.lineTo(0, b.r * 0.75);
       ctx.closePath();
       ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, -1, b.r, 2);
       ctx.restore();
     });
 
@@ -429,15 +441,24 @@
     if (phase === "cut") {
       const progress = Math.min(attackTime / 0.55, 1);
       const tipY = player.y - 15 + (150 - (player.y - 15)) * progress;
-      ctx.fillStyle = "#bc7c3a";
-      ctx.fillRect(357, tipY + 18, 6, 65);
-      ctx.fillStyle = "#f7f7ed";
+      ctx.save();
+      ctx.shadowColor = "#ffd86a";
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = "#aa703b";
+      ctx.fillRect(356, tipY + 27, 8, 84);
+      ctx.fillStyle = "#ffd870";
+      ctx.fillRect(346, tipY + 31, 28, 6);
+      ctx.fillStyle = "#e3eaf7";
       ctx.beginPath();
       ctx.moveTo(360, tipY);
-      ctx.lineTo(348, tipY + 23);
-      ctx.lineTo(372, tipY + 23);
+      ctx.lineTo(345, tipY + 29);
+      ctx.lineTo(360, tipY + 38);
+      ctx.lineTo(375, tipY + 29);
       ctx.closePath();
       ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(359, tipY + 8, 2, 25);
+      ctx.restore();
     }
     ctx.fillStyle = "#ffd84d";
     sparks.forEach(s => { ctx.fillRect(s.x - 2, s.y - 2, 4, 4); });
