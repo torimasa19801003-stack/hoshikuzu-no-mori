@@ -4,12 +4,14 @@
   const hpFill = document.getElementById("hpFill");
   const hpText = document.getElementById("hpText");
   const goldText = document.getElementById("goldText");
+  const turnText = document.getElementById("turnText");
   const dialog = document.getElementById("dialog");
   const startOverlay = document.getElementById("startOverlay");
   const resultOverlay = document.getElementById("resultOverlay");
   const resultTitle = document.getElementById("resultTitle");
 
   const W = canvas.width, H = canvas.height;
+  const minimumTurns = 8;
   const keys = new Set();
   let running = false, phase = "menu", hp = 20, maxHp = 20, gold = 0;
   let battleTime = 0, playerInvincible = 0, mercyProgress = 0, fightProgress = 0;
@@ -45,6 +47,7 @@
 
   function beginTurn() {
     phase = "talk";
+    turnText.textContent = `${turnCount + 1}ターン目`;
     bullets = [];
     player.x = 360; player.y = 300;
     const lines = [
@@ -93,8 +96,12 @@
       phase = "cut";
       setTimeout(() => {
         sparks.push({ x: 360, y: 145, life: 28 });
-        if (fightProgress >= 100) endGame(true);
-        else startDodge();
+        if (fightProgress >= 100 && turnCount + 1 >= minimumTurns) endGame(true);
+        else if (fightProgress >= 100) {
+          showDialog("ルミィは まだ立ち上がろうとしている。");
+          phase = "result";
+          setTimeout(startDodge, 900);
+        } else startDodge();
       }, 380);
     } else if (phase === "actMenu") {
       if (menuItems[menuIndex] === "おだやかに話す") mercyProgress += 35;
@@ -113,7 +120,7 @@
       setTimeout(startDodge, 900);
     } else if (phase === "mercyMenu") {
       mercyProgress += 50;
-      if (mercyProgress >= 100) endGame(false);
+      if (mercyProgress >= 100 && turnCount + 1 >= minimumTurns) endGame(false);
       else {
         showDialog("ルミィは まだ少し警戒している。");
         phase = "result";
