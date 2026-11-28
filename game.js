@@ -6,6 +6,7 @@
   const goldText = document.getElementById("goldText");
   const turnText = document.getElementById("turnText");
   const enemyHpText = document.getElementById("enemyHpText");
+  const enemyActionText = document.getElementById("enemyActionText");
   const dialog = document.getElementById("dialog");
   const startOverlay = document.getElementById("startOverlay");
   const resultOverlay = document.getElementById("resultOverlay");
@@ -13,6 +14,13 @@
 
   const W = canvas.width, H = canvas.height;
   const enemyMaxHp = 80, attackDamage = 10;
+  const enemyActions = [
+    { name: "星の雨", interval: 0.35 },
+    { name: "横風の刃", interval: 0.4 },
+    { name: "ねらいうち", interval: 0.7 },
+    { name: "三方向ショット", interval: 0.85 },
+    { name: "すきまの壁", interval: 1.25 },
+  ];
   const keys = new Set();
   let running = false, phase = "menu", hp = 20, maxHp = 20, gold = 0;
   let battleTime = 0, playerInvincible = 0, enemyHp = enemyMaxHp;
@@ -52,6 +60,7 @@
 
   function beginTurn() {
     phase = "talk";
+    enemyActionText.textContent = "";
     turnText.textContent = `${turnCount + 1}ターン目`;
     bullets = [];
     player.x = 360; player.y = 300;
@@ -116,6 +125,7 @@
     spawnTimer = 0;
     turnCount++;
     bullets = [];
+    enemyActionText.textContent = `敵の技：${enemyActions[(turnCount - 1) % enemyActions.length].name}　`;
   }
 
   function cancelMenu() {
@@ -136,16 +146,31 @@
   }
 
   function spawnBullet() {
-    const pattern = turnCount % 3;
+    const pattern = (turnCount - 1) % enemyActions.length;
     if (pattern === 0) {
-      const side = Math.random() < .5 ? box.x : box.x + box.w;
-      const vx = side === box.x ? 150 : -150;
-      bullets.push({ x: side, y: box.y + 25 + Math.random() * (box.h - 50), vx, vy: 0, r: 7 });
-    } else if (pattern === 1) {
       bullets.push({ x: box.x + 20 + Math.random() * (box.w - 40), y: box.y - 10, vx: 0, vy: 170, r: 8 });
-    } else {
-      const angle = Math.random() * Math.PI * 2;
-      bullets.push({ x: 360 + Math.cos(angle) * 150, y: 296 + Math.sin(angle) * 70, vx: -Math.cos(angle) * 115, vy: -Math.sin(angle) * 115, r: 6 });
+    } else if (pattern === 1) {
+      const side = Math.random() < .5 ? box.x - 10 : box.x + box.w + 10;
+      const vx = side < box.x ? 150 : -150;
+      bullets.push({ x: side, y: box.y + 20 + Math.random() * (box.h - 40), vx, vy: 0, r: 7 });
+    } else if (pattern === 2) {
+      const x = box.x + 20 + Math.random() * (box.w - 40);
+      const y = box.y - 10;
+      const dx = player.x - x, dy = player.y - y;
+      const distance = Math.hypot(dx, dy);
+      bullets.push({ x, y, vx: dx / distance * 145, vy: dy / distance * 145, r: 8 });
+    } else if (pattern === 3) {
+      const x = box.x + 40 + Math.random() * (box.w - 80);
+      for (const vx of [-75, 0, 75]) {
+        bullets.push({ x, y: box.y - 10, vx, vy: 145, r: 7 });
+      }
+    } else if (pattern === 4) {
+      const gap = Math.floor(Math.random() * 7);
+      for (let lane = 0; lane < 8; lane++) {
+        if (lane !== gap && lane !== gap + 1) {
+          bullets.push({ x: box.x + 25 + lane * 50, y: box.y - 10, vx: 0, vy: 115, r: 9 });
+        }
+      }
     }
   }
 
@@ -154,7 +179,8 @@
     if (running && phase === "dodge") {
       battleTime += dt;
       spawnTimer += dt;
-      if (battleTime < 6 && battleTime > 0.35 && spawnTimer >= 0.3) {
+      const action = enemyActions[(turnCount - 1) % enemyActions.length];
+      if (battleTime < 6 && battleTime > 0.35 && spawnTimer >= action.interval) {
         spawnBullet();
         spawnTimer = 0;
       }
