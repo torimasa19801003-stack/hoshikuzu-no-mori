@@ -113,7 +113,7 @@ canvas { display: block; width: 100%; height: 100%; }
   width: 720px;
   max-width: 100%;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
   margin: 12px auto 0;
 }
@@ -134,10 +134,7 @@ canvas { display: block; width: 100%; height: 100%; }
 .instructions { color: #aaa5b6; text-align: center; font-size: 13px; line-height: 1.6; margin: 10px 0 0; }
 .icon { width: 22px; height: 22px; display: inline-block; position: relative; }
 .fight-icon { background: linear-gradient(135deg, transparent 42%, var(--yellow) 43% 57%, transparent 58%), linear-gradient(45deg, transparent 42%, var(--yellow) 43% 57%, transparent 58%); }
-.act-icon { border: 3px solid var(--yellow); border-radius: 50%; }
-.act-icon:after { content:""; position:absolute; width:5px;height:5px;background:var(--yellow);left:6px;top:5px; }
 .item-icon { border: 3px solid var(--yellow); width:18px; height:20px; }
-.mercy-icon { border: 3px solid var(--yellow); border-radius: 50% 50% 8px 8px; }
 
 .mobile-pad { display: none; }
 

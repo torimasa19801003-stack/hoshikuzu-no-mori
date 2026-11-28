@@ -5,16 +5,17 @@
   const hpText = document.getElementById("hpText");
   const goldText = document.getElementById("goldText");
   const turnText = document.getElementById("turnText");
+  const enemyHpText = document.getElementById("enemyHpText");
   const dialog = document.getElementById("dialog");
   const startOverlay = document.getElementById("startOverlay");
   const resultOverlay = document.getElementById("resultOverlay");
   const resultTitle = document.getElementById("resultTitle");
 
   const W = canvas.width, H = canvas.height;
-  const minimumTurns = 8;
+  const enemyMaxHp = 80, attackDamage = 10;
   const keys = new Set();
   let running = false, phase = "menu", hp = 20, maxHp = 20, gold = 0;
-  let battleTime = 0, playerInvincible = 0, mercyProgress = 0, fightProgress = 0;
+  let battleTime = 0, playerInvincible = 0, enemyHp = enemyMaxHp;
   let bullets = [], sparks = [], turnCount = 0;
   let menuIndex = 0, menuItems = [], frame = 0, actionIndex = 0, spawnTimer = 0;
   const actionButtons = [...document.querySelectorAll(".action")];
@@ -27,6 +28,10 @@
     hpText.textContent = `${hp} / ${maxHp}`;
   }
 
+  function updateEnemyHp() {
+    enemyHpText.textContent = `敵 HP ${enemyHp} / ${enemyMaxHp}`;
+  }
+
   function showDialog(text) {
     dialog.textContent = text;
     dialog.classList.remove("hidden");
@@ -36,9 +41,9 @@
   function start() {
     running = true;
     hp = 20; gold = 0; turnCount = 0;
-    mercyProgress = 0; fightProgress = 0;
+    enemyHp = enemyMaxHp;
     playerInvincible = 0; keys.clear(); actionIndex = 0;
-    updateHp(); goldText.textContent = "0";
+    updateHp(); updateEnemyHp(); goldText.textContent = "0";
     startOverlay.classList.add("hidden");
     resultOverlay.classList.add("hidden");
     beginTurn();
@@ -51,10 +56,10 @@
     bullets = [];
     player.x = 360; player.y = 300;
     const lines = [
-      "ルミィは じっと こちらを見ている。",
-      "ルミィは 星屑を 飛ばして遊んでいる。",
-      "ルミィは ちいさく ため息をついた。",
-      "森の風が やさしく吹いている。",
+      "闇のルミィが あらわれた！",
+      "闇のルミィが 攻撃のチャンスをうかがっている。",
+      "闇のルミィの 周りに星屑が集まっていく。",
+      "闇のルミィが 鋭い視線を向けている。",
     ];
     showDialog(lines[turnCount % lines.length]);
   }
@@ -69,63 +74,38 @@
     selectAction(actionButtons.findIndex(b => b.dataset.action === action));
     if (action === "fight") {
       hideDialog();
-      menuItems = ["ルミィ"];
+      menuItems = ["闇のルミィ"];
       menuIndex = 0;
       phase = "fightMenu";
-    } else if (action === "act") {
-      hideDialog();
-      menuItems = ["おだやかに話す", "星を見せる"];
-      menuIndex = 0;
-      phase = "actMenu";
     } else if (action === "item") {
       hideDialog();
       menuItems = ["星のキャンディ"];
       menuIndex = 0;
       phase = "itemMenu";
-    } else if (action === "mercy") {
-      hideDialog();
-      menuItems = ["見逃す"];
-      menuIndex = 0;
-      phase = "mercyMenu";
     }
   }
 
   function confirmMenu() {
     if (phase === "fightMenu") {
-      fightProgress += 50;
       phase = "cut";
       setTimeout(() => {
+        enemyHp = Math.max(0, enemyHp - attackDamage);
+        updateEnemyHp();
         sparks.push({ x: 360, y: 145, life: 28 });
-        if (fightProgress >= 100 && turnCount + 1 >= minimumTurns) endGame(true);
-        else if (fightProgress >= 100) {
-          showDialog("ルミィは まだ立ち上がろうとしている。");
+        if (enemyHp === 0) endGame();
+        else {
+          showDialog(`攻撃！ 闇のルミィに ${attackDamage} ダメージ！`);
           phase = "result";
           setTimeout(startDodge, 900);
-        } else startDodge();
+        }
       }, 380);
-    } else if (phase === "actMenu") {
-      if (menuItems[menuIndex] === "おだやかに話す") mercyProgress += 35;
-      else mercyProgress += 25;
-      showDialog(menuItems[menuIndex] === "おだやかに話す"
-        ? "ルミィの耳が ぴくりと動く。"
-        : "ルミィは きらめく星に 興味を見せた。");
-      phase = "result";
-      setTimeout(startDodge, 900);
     } else if (phase === "itemMenu") {
+      const restored = Math.min(8, maxHp - hp);
       hp = Math.min(maxHp, hp + 8);
       updateHp();
-      showDialog("星のキャンディを食べた。 HPが8回復した！");
-      menuItems = ["使い切った"];
+      showDialog(`星のキャンディを食べた。 HPが${restored}回復した！`);
       phase = "result";
       setTimeout(startDodge, 900);
-    } else if (phase === "mercyMenu") {
-      mercyProgress += 50;
-      if (mercyProgress >= 100 && turnCount + 1 >= minimumTurns) endGame(false);
-      else {
-        showDialog("ルミィは まだ少し警戒している。");
-        phase = "result";
-        setTimeout(startDodge, 900);
-      }
     }
   }
 
@@ -139,18 +119,18 @@
   }
 
   function cancelMenu() {
-    if (["fightMenu","actMenu","itemMenu","mercyMenu"].includes(phase)) {
+    if (["fightMenu","itemMenu"].includes(phase)) {
       phase = "talk";
       menuItems = [];
       beginTurn();
     }
   }
 
-  function endGame(sparedByFight) {
+  function endGame() {
     running = false;
     phase = "ended";
-    resultTitle.textContent = sparedByFight ? "やさしい勝利！" : "ルミィと仲直り！";
-    gold += sparedByFight ? 5 : 12;
+    resultTitle.textContent = "勝利！";
+    gold += 12;
     goldText.textContent = gold;
     resultOverlay.classList.remove("hidden");
   }
@@ -225,7 +205,7 @@
     const bob = Math.sin(frame / 22) * 3;
     ctx.save();
     ctx.translate(360, 147 + bob);
-    ctx.fillStyle = "#a9a2d4";
+    ctx.fillStyle = "#a34d76";
     ctx.beginPath();
     ctx.moveTo(-38, 32); ctx.quadraticCurveTo(-55, 5, -31, -22);
     ctx.quadraticCurveTo(-20, -42, 0, -36); ctx.quadraticCurveTo(22, -44, 31, -22);
@@ -235,7 +215,7 @@
     ctx.fillStyle = "#34304c";
     ctx.beginPath(); ctx.arc(-24, -15, 5, 0, Math.PI*2); ctx.arc(24, -15, 5, 0, Math.PI*2); ctx.fill();
     ctx.strokeStyle = "#34304c"; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(0, 9, 16, 0.15, Math.PI-0.15); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 23, 16, Math.PI + 0.15, -0.15); ctx.stroke();
     ctx.restore();
   }
 
@@ -247,7 +227,7 @@
     ctx.lineWidth = 5;
     ctx.strokeRect(box.x, box.y, box.w, box.h);
 
-    if (["fightMenu","actMenu","itemMenu","mercyMenu"].includes(phase)) {
+    if (["fightMenu","itemMenu"].includes(phase)) {
       ctx.fillStyle = "#f7f7ed";
       ctx.font = "20px 'DotGothic16', monospace";
       menuItems.forEach((item, i) => {
@@ -291,13 +271,13 @@
   function handleKey(key) {
     if (phase === "talk" && (key === "ArrowLeft" || key === "ArrowRight")) {
       selectAction(actionIndex + (key === "ArrowLeft" ? -1 : 1));
-    } else if (["fightMenu","actMenu","itemMenu","mercyMenu"].includes(phase) && (key === "ArrowUp" || key === "ArrowDown")) {
+    } else if (["fightMenu","itemMenu"].includes(phase) && (key === "ArrowUp" || key === "ArrowDown")) {
       menuIndex = (menuIndex + (key === "ArrowUp" ? -1 : 1) + menuItems.length) % menuItems.length;
     }
     if (key === "z" || key === "Z" || key === "Enter") {
       if (!running) start();
       else if (phase === "talk") chooseAction(actionButtons[actionIndex].dataset.action);
-      else if (["fightMenu","actMenu","itemMenu","mercyMenu"].includes(phase)) confirmMenu();
+      else if (["fightMenu","itemMenu"].includes(phase)) confirmMenu();
     }
     if (key === "x" || key === "X" || key === "Escape") cancelMenu();
   }
