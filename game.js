@@ -21,10 +21,13 @@
     { name: "三方向ショット", interval: 0.85 },
     { name: "すきまの壁", interval: 1.25 },
   ];
+  const spinAttack = { name: "洗濯機スピン", interval: 1.2 };
   const keys = new Set();
   let running = false, phase = "menu", hp = 20, maxHp = 20, gold = 0;
   let battleTime = 0, attackTime = 0, playerInvincible = 0, enemyHp = enemyMaxHp;
   let bullets = [], sparks = [], turnCount = 0;
+  let currentEnemyAction;
+  let spinCenter = { x: 360, y: 296 }, spinWarning = null;
   let menuIndex = 0, menuItems = [], frame = 0, actionIndex = 0, spawnTimer = 0;
   const actionButtons = [...document.querySelectorAll(".action")];
   const player = { x: 360, y: 300, r: 7, speed: 210 };
@@ -115,7 +118,28 @@
     spawnTimer = 0;
     turnCount++;
     bullets = [];
-    enemyActionText.textContent = `敵の技：${enemyActions[(turnCount - 1) % enemyActions.length].name}　`;
+    spinCenter = { x: 360, y: 296 };
+    spinWarning = null;
+    currentEnemyAction = enemyHp <= attackDamage
+      ? spinAttack
+      : enemyActions[(turnCount - 1) % enemyActions.length];
+    if (currentEnemyAction === spinAttack) {
+      for (const radius of [32, 70]) {
+        for (let i = 0; i < 4; i++) {
+          const angle = i * Math.PI / 2 + (radius === 70 ? Math.PI / 4 : 0);
+          const speed = radius === 70 ? -1.6 : 2;
+          bullets.push({
+            x: 360 + Math.cos(angle) * radius,
+            y: 296 + Math.sin(angle) * radius,
+            vx: -Math.sin(angle) * speed,
+            vy: Math.cos(angle) * speed,
+            r: 8,
+            orbit: { angle, radius, speed },
+          });
+        }
+      }
+    }
+    enemyActionText.textContent = `敵の技：${currentEnemyAction.name}　`;
   }
 
   function cancelMenu() {
@@ -174,7 +198,8 @@
         sparks.push({ x: 360, y: 145, life: 28 });
         if (enemyHp === 0) endGame();
         else {
-          showDialog(`槍で攻撃！ 闇のルミィに ${attackDamage} ダメージ！`);
+          const warning = enemyHp <= attackDamage ? "\n闇のルミィが 最後の技を構えた！" : "";
+          showDialog(`槍で攻撃！ 闇のルミィに ${attackDamage} ダメージ！${warning}`);
           phase = "result";
           setTimeout(startDodge, 900);
         }
@@ -183,8 +208,41 @@
     if (running && phase === "dodge") {
       battleTime += dt;
       spawnTimer += dt;
-      const action = enemyActions[(turnCount - 1) % enemyActions.length];
-      if (battleTime < 6 && battleTime > 0.35 && spawnTimer >= action.interval) {
+      if (currentEnemyAction === spinAttack) {
+        const dx = player.x - spinCenter.x, dy = player.y - spinCenter.y;
+        const distance = Math.hypot(dx, dy);
+        const step = Math.min(distance, 18 * dt);
+        if (distance > 0) {
+          spinCenter.x = Math.max(box.x + 70, Math.min(box.x + box.w - 70, spinCenter.x + dx / distance * step));
+          spinCenter.y = Math.max(box.y + 70, Math.min(box.y + box.h - 70, spinCenter.y + dy / distance * step));
+        }
+        if (spinWarning) {
+          const dx = player.x - spinWarning.targetX, dy = player.y - spinWarning.targetY;
+          const distance = Math.hypot(dx, dy);
+          const step = Math.min(distance, 30 * dt);
+          if (distance > 0) {
+            spinWarning.targetX += dx / distance * step;
+            spinWarning.targetY += dy / distance * step;
+          }
+          spinWarning.time -= dt;
+          if (spinWarning.time <= 0) {
+            const dx = spinWarning.targetX - spinWarning.x, dy = spinWarning.targetY - spinWarning.y;
+            const distance = Math.hypot(dx, dy);
+            bullets.push({ x: spinWarning.x, y: spinWarning.y, vx: dx / distance * 145, vy: dy / distance * 145, r: 8 });
+            spinWarning = null;
+          }
+        }
+        if (battleTime < 5.2 && !spinWarning && spawnTimer >= currentEnemyAction.interval) {
+          spinWarning = {
+            x: box.x + 20 + Math.random() * (box.w - 40),
+            y: box.y - 10,
+            targetX: player.x,
+            targetY: player.y,
+            time: 0.7,
+          };
+          spawnTimer = 0;
+        }
+      } else if (battleTime < 6 && battleTime > 0.35 && spawnTimer >= currentEnemyAction.interval) {
         spawnBullet();
         spawnTimer = 0;
       }
@@ -204,7 +262,19 @@
       player.x = Math.max(box.x + player.r + 3, Math.min(box.x + box.w - player.r - 3, player.x));
       player.y = Math.max(box.y + player.r + 3, Math.min(box.y + box.h - player.r - 3, player.y));
 
-      bullets.forEach(b => { b.x += b.vx * dt; b.y += b.vy * dt; });
+      bullets.forEach(b => {
+        if (b.orbit) {
+          b.orbit.angle += b.orbit.speed * dt;
+          const { angle, radius, speed } = b.orbit;
+          b.x = spinCenter.x + Math.cos(angle) * radius;
+          b.y = spinCenter.y + Math.sin(angle) * radius;
+          b.vx = -Math.sin(angle) * speed;
+          b.vy = Math.cos(angle) * speed;
+        } else {
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+        }
+      });
       bullets = bullets.filter(b => b.x > box.x - 30 && b.x < box.x + box.w + 30 && b.y > box.y - 30 && b.y < box.y + box.h + 30);
       if (playerInvincible <= 0) {
         for (const b of bullets) {
@@ -283,6 +353,18 @@
     ctx.strokeStyle = phase === "dodge" ? "#fff" : "#777";
     ctx.lineWidth = 5;
     ctx.strokeRect(box.x, box.y, box.w, box.h);
+
+    if (phase === "dodge" && spinWarning) {
+      ctx.save();
+      ctx.strokeStyle = "#ffcc66";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(spinWarning.x, box.y);
+      ctx.lineTo(spinWarning.targetX, spinWarning.targetY);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     if (["fightMenu","itemMenu"].includes(phase)) {
       ctx.fillStyle = "#f7f7ed";
