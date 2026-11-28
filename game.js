@@ -124,6 +124,7 @@
       ? spinAttack
       : enemyActions[(turnCount - 1) % enemyActions.length];
     if (currentEnemyAction === spinAttack) {
+      spawnTimer = 0.6;
       for (const radius of [32, 70]) {
         for (let i = 0; i < 4; i++) {
           const angle = i * Math.PI / 2 + (radius === 70 ? Math.PI / 4 : 0);
@@ -133,7 +134,7 @@
             y: 296 + Math.sin(angle) * radius,
             vx: -Math.sin(angle) * speed,
             vy: Math.cos(angle) * speed,
-            r: 8,
+            r: 10,
             orbit: { angle, radius, speed },
           });
         }
@@ -238,7 +239,7 @@
             y: box.y - 10,
             targetX: player.x,
             targetY: player.y,
-            time: 0.7,
+            time: 1,
           };
           spawnTimer = 0;
         }
@@ -354,11 +355,29 @@
     ctx.lineWidth = 5;
     ctx.strokeRect(box.x, box.y, box.w, box.h);
 
+    if (phase === "dodge" && currentEnemyAction === spinAttack) {
+      ctx.save();
+      ctx.fillStyle = "#ffcc66";
+      ctx.font = "bold 22px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("洗濯機スピン！", W / 2, 30);
+      ctx.strokeStyle = "#9652bf";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([12, 10]);
+      ctx.lineDashOffset = -battleTime * 30;
+      for (const radius of [32, 70]) {
+        ctx.beginPath();
+        ctx.arc(spinCenter.x, spinCenter.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     if (phase === "dodge" && spinWarning) {
       ctx.save();
       ctx.strokeStyle = "#ffcc66";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([8, 6]);
+      ctx.lineWidth = 4;
+      ctx.setLineDash([10, 5]);
       ctx.beginPath();
       ctx.moveTo(spinWarning.x, box.y);
       ctx.lineTo(spinWarning.targetX, spinWarning.targetY);
