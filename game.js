@@ -13,7 +13,7 @@
   const resultTitle = document.getElementById("resultTitle");
 
   const W = canvas.width, H = canvas.height;
-  const enemyMaxHp = 100, attackDamage = 10;
+  const enemyMaxHp = 90, attackDamage = 10, spinSideMargin = 100;
   const enemyActions = [
     { name: "星の雨", interval: 0.35 },
     { name: "横風の刃", interval: 0.4 },
@@ -21,7 +21,7 @@
     { name: "三方向ショット", interval: 0.85 },
     { name: "すきまの壁", interval: 1.25 },
   ];
-  const spinAttack = { name: "洗濯機スピン", interval: 1.2 };
+  const spinAttack = { name: "洗濯機スピン", interval: 1.7 };
   const keys = new Set();
   let running = false, phase = "menu", hp = 20, maxHp = 20, gold = 0;
   let battleTime = 0, attackTime = 0, playerInvincible = 0, enemyHp = enemyMaxHp;
@@ -140,7 +140,8 @@
         }
       }
     }
-    enemyActionText.textContent = `敵の技：${currentEnemyAction.name}　`;
+    const restriction = currentEnemyAction === spinAttack ? "（左右の端は進入禁止）" : "";
+    enemyActionText.textContent = `敵の技：${currentEnemyAction.name}${restriction}　`;
   }
 
   function cancelMenu() {
@@ -260,7 +261,8 @@
       const len = Math.hypot(dx, dy) || 1;
       player.x += dx / len * player.speed * dt;
       player.y += dy / len * player.speed * dt;
-      player.x = Math.max(box.x + player.r + 3, Math.min(box.x + box.w - player.r - 3, player.x));
+      const sideMargin = currentEnemyAction === spinAttack ? spinSideMargin : 0;
+      player.x = Math.max(box.x + sideMargin + player.r + 3, Math.min(box.x + box.w - sideMargin - player.r - 3, player.x));
       player.y = Math.max(box.y + player.r + 3, Math.min(box.y + box.h - player.r - 3, player.y));
 
       bullets.forEach(b => {
@@ -357,6 +359,12 @@
 
     if (phase === "dodge" && currentEnemyAction === spinAttack) {
       ctx.save();
+      ctx.fillStyle = "rgba(255, 52, 79, 0.18)";
+      ctx.fillRect(box.x, box.y, spinSideMargin, box.h);
+      ctx.fillRect(box.x + box.w - spinSideMargin, box.y, spinSideMargin, box.h);
+      ctx.strokeStyle = "#ff344f";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(box.x + spinSideMargin, box.y, box.w - spinSideMargin * 2, box.h);
       ctx.fillStyle = "#ffcc66";
       ctx.font = "bold 22px sans-serif";
       ctx.textAlign = "center";
