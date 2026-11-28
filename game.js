@@ -21,20 +21,22 @@
     { name: "三方向ショット", interval: 0.85 },
     { name: "すきまの壁", interval: 1.25 },
     { name: "流れるリフト", interval: 0.65 },
-    { name: "クロスランス", interval: 0.8 },
   ];
+  const homingAttack = { name: "追尾の魔槍", interval: 0.9 };
   const spinAttack = { name: "洗濯機スピン", interval: 1.7 };
   const keys = new Set();
   let running = false, phase = "menu", hp = 20, maxHp = 20, gold = 0;
   let battleTime = 0, attackTime = 0, playerInvincible = 0, enemyHp = enemyMaxHp;
   let bullets = [], sparks = [], turnCount = 0;
-  let currentEnemyAction, normalActionIndex = 0, spinUsed = false;
+  let currentEnemyAction, normalActionIndex = 0, spinUsed = false, homingUsed = false;
   let lifts = [], liftTimer = 0, liftShotCount = 0;
+  let playerVelocityY = 0, jumpHeld = false;
   let spinCenter = { x: 360, y: 296 }, spinWarning = null;
   let menuIndex = 0, menuItems = [], frame = 0, actionIndex = 0, spawnTimer = 0;
   const actionButtons = [...document.querySelectorAll(".action")];
   const player = { x: 360, y: 300, r: 7, speed: 210 };
   const box = { x: 158, y: 212, w: 404, h: 168 };
+  const spikeY = box.y + box.h - 14;
 
   function updateHp() {
     hpFill.style.width = `${Math.max(0, hp / maxHp * 100)}%`;
@@ -44,6 +46,19 @@
 
   function updateEnemyHp() {
     enemyHpText.textContent = `敵 HP ${enemyHp} / ${enemyMaxHp}`;
+  }
+
+  function damagePlayer() {
+    if (playerInvincible > 0) return;
+    hp = Math.max(0, hp - 3);
+    updateHp();
+    playerInvincible = 1.1;
+    for (let i = 0; i < 8; i++) sparks.push({ x: player.x, y: player.y, life: 20, vx: (Math.random()-.5)*180, vy: (Math.random()-.5)*180 });
+    if (hp === 0) {
+      running = false; phase = "ended";
+      resultTitle.textContent = "負けてしまった...";
+      resultOverlay.classList.remove("hidden");
+    }
   }
 
   function showDialog(text) {
@@ -56,7 +71,7 @@
     running = true;
     hp = 20; gold = 0; turnCount = 0;
     enemyHp = enemyMaxHp;
-    normalActionIndex = 0; spinUsed = false; lifts = [];
+    normalActionIndex = 0; spinUsed = false; homingUsed = false; lifts = [];
     playerInvincible = 0; keys.clear(); actionIndex = 0;
     updateHp(); updateEnemyHp(); goldText.textContent = "0";
     startOverlay.classList.add("hidden");
@@ -127,6 +142,9 @@
     if (enemyHp <= attackDamage && !spinUsed) {
       currentEnemyAction = spinAttack;
       spinUsed = true;
+    } else if (enemyHp > attackDamage && enemyHp <= attackDamage * 2 && !homingUsed) {
+      currentEnemyAction = homingAttack;
+      homingUsed = true;
     } else {
       currentEnemyAction = enemyActions[normalActionIndex];
       normalActionIndex = (normalActionIndex + 1) % enemyActions.length;
@@ -134,8 +152,12 @@
     lifts = [];
     liftTimer = 0;
     liftShotCount = 0;
+    playerVelocityY = 0;
+    jumpHeld = false;
     if (currentEnemyAction === enemyActions[5]) {
-      lifts.push({ x: box.x + box.w, y: box.y + box.h - 42, w: 96, speed: 105 });
+      lifts.push({ x: box.x + box.w - 64, y: box.y + box.h - 42, w: 96, speed: 105 });
+      player.x = box.x + box.w - 30;
+      player.y = lifts[0].y - player.r;
     }
     if (currentEnemyAction === spinAttack) {
       spawnTimer = 0.6;
@@ -155,7 +177,7 @@
       }
     }
     const restriction = currentEnemyAction === spinAttack ? "（左右の端は進入禁止）"
-      : currentEnemyAction === enemyActions[5] ? "（乗ると左に動く）" : "";
+      : currentEnemyAction === enemyActions[5] ? "（↑でジャンプ、床の槍に注意）" : "";
     enemyActionText.textContent = `敵の技：${currentEnemyAction.name}${restriction}　`;
   }
 
@@ -177,6 +199,13 @@
   }
 
   function spawnBullet() {
+    if (currentEnemyAction === homingAttack) {
+      const x = box.x + 20 + Math.random() * (box.w - 40);
+      const y = box.y - 10;
+      const angle = Math.atan2(player.y - y, player.x - x);
+      bullets.push({ x, y, vx: Math.cos(angle) * 125, vy: Math.sin(angle) * 125, r: 8, homing: true });
+      return;
+    }
     const pattern = enemyActions.indexOf(currentEnemyAction);
     if (pattern === 0) {
       bullets.push({ x: box.x + 20 + Math.random() * (box.w - 40), y: box.y - 10, vx: 0, vy: 170, r: 8 });
@@ -214,9 +243,6 @@
         });
       }
       liftShotCount++;
-    } else if (pattern === 6) {
-      bullets.push({ x: box.x - 10, y: box.y + 30, vx: 125, vy: 60, r: 8 });
-      bullets.push({ x: box.x + box.w + 10, y: box.y + box.h - 30, vx: -125, vy: -60, r: 8 });
     }
   }
 
@@ -283,7 +309,9 @@
 
     if (running && playerInvincible > 0) playerInvincible -= dt;
     if (phase === "dodge") {
-      if (currentEnemyAction === enemyActions[5]) {
+      const liftAttack = currentEnemyAction === enemyActions[5];
+      let onLift = false;
+      if (liftAttack) {
         liftTimer += dt;
         if (liftTimer >= 2 && battleTime < 5) {
           lifts.push({ x: box.x + box.w, y: box.y + box.h - 42, w: 96, speed: 105 });
@@ -292,6 +320,7 @@
         for (const lift of lifts) {
           const wasOnLift = Math.abs(player.y + player.r - lift.y) < 1
             && player.x + player.r > lift.x && player.x - player.r < lift.x + lift.w;
+          if (wasOnLift) onLift = true;
           lift.x -= lift.speed * dt;
           if (wasOnLift && !keys.has("ArrowUp")) player.x -= lift.speed * dt;
         }
@@ -302,15 +331,26 @@
       if (keys.has("ArrowRight")) dx++;
       if (keys.has("ArrowUp")) dy--;
       if (keys.has("ArrowDown")) dy++;
-      const len = Math.hypot(dx, dy) || 1;
       const previousBottom = player.y + player.r;
-      player.x += dx / len * player.speed * dt;
-      player.y += dy / len * player.speed * dt;
-      if (dy >= 0) {
+      if (liftAttack) {
+        const jumpPressed = keys.has("ArrowUp");
+        const onSpikes = previousBottom >= spikeY - 1;
+        if (jumpPressed && !jumpHeld && (onLift || onSpikes)) playerVelocityY = -240;
+        jumpHeld = jumpPressed;
+        player.x += dx * player.speed * dt;
+        playerVelocityY += 500 * dt;
+        player.y += playerVelocityY * dt;
+      } else {
+        const len = Math.hypot(dx, dy) || 1;
+        player.x += dx / len * player.speed * dt;
+        player.y += dy / len * player.speed * dt;
+      }
+      if (liftAttack && playerVelocityY >= 0) {
         for (const lift of lifts) {
           if (previousBottom <= lift.y && player.y + player.r >= lift.y
             && player.x + player.r > lift.x && player.x - player.r < lift.x + lift.w) {
             player.y = lift.y - player.r;
+            playerVelocityY = 0;
             break;
           }
         }
@@ -318,6 +358,11 @@
       const sideMargin = currentEnemyAction === spinAttack ? spinSideMargin : 0;
       player.x = Math.max(box.x + sideMargin + player.r + 3, Math.min(box.x + box.w - sideMargin - player.r - 3, player.x));
       player.y = Math.max(box.y + player.r + 3, Math.min(box.y + box.h - player.r - 3, player.y));
+      if (liftAttack && player.y + player.r >= spikeY) {
+        player.y = spikeY - player.r;
+        playerVelocityY = 0;
+        damagePlayer();
+      }
 
       bullets.forEach(b => {
         if (b.orbit) {
@@ -328,24 +373,23 @@
           b.vx = -Math.sin(angle) * speed;
           b.vy = Math.cos(angle) * speed;
         } else {
+          if (b.homing) {
+            const angle = Math.atan2(b.vy, b.vx);
+            const target = Math.atan2(player.y - b.y, player.x - b.x);
+            const difference = Math.atan2(Math.sin(target - angle), Math.cos(target - angle));
+            const turn = Math.max(-1.5 * dt, Math.min(1.5 * dt, difference));
+            b.vx = Math.cos(angle + turn) * 125;
+            b.vy = Math.sin(angle + turn) * 125;
+          }
           b.x += b.vx * dt;
           b.y += b.vy * dt;
         }
       });
       bullets = bullets.filter(b => b.x > box.x - 30 && b.x < box.x + box.w + 30 && b.y > box.y - 30 && b.y < box.y + box.h + 30);
-      if (playerInvincible <= 0) {
+      if (running && playerInvincible <= 0) {
         for (const b of bullets) {
           if (Math.hypot(player.x - b.x, player.y - b.y) < player.r + b.r) {
-            hp -= 3;
-            updateHp();
-            playerInvincible = 1.1;
-            for (let i = 0; i < 8; i++) sparks.push({ x: player.x, y: player.y, life: 20, vx: (Math.random()-.5)*180, vy: (Math.random()-.5)*180 });
-            if (hp <= 0) {
-              hp = 0; updateHp();
-              running = false; phase = "ended";
-              resultTitle.textContent = "負けてしまった...";
-              resultOverlay.classList.remove("hidden");
-            }
+            damagePlayer();
             break;
           }
         }
@@ -465,11 +509,20 @@
       ctx.restore();
     }
 
-    if (phase === "dodge" && lifts.length) {
+    if (phase === "dodge" && currentEnemyAction === enemyActions[5]) {
       ctx.save();
       ctx.beginPath();
       ctx.rect(box.x, box.y, box.w, box.h);
       ctx.clip();
+      ctx.fillStyle = "#ff6d9d";
+      for (let x = box.x; x < box.x + box.w; x += 20) {
+        ctx.beginPath();
+        ctx.moveTo(x, box.y + box.h);
+        ctx.lineTo(x + 10, spikeY);
+        ctx.lineTo(x + 20, box.y + box.h);
+        ctx.closePath();
+        ctx.fill();
+      }
       for (const lift of lifts) {
         ctx.fillStyle = "#50627a";
         ctx.fillRect(lift.x, lift.y, lift.w, 12);
@@ -503,12 +556,12 @@
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(Math.atan2(b.vy, b.vx));
-      ctx.shadowColor = "#ae79ff";
+      ctx.shadowColor = b.homing ? "#ff586f" : "#ae79ff";
       ctx.shadowBlur = 10;
       ctx.fillStyle = "#ffce72";
       ctx.fillRect(-b.r * 2.4, -2, b.r * 2.4, 4);
       ctx.fillRect(-3, -b.r, 4, b.r * 2);
-      ctx.fillStyle = "#b37bff";
+      ctx.fillStyle = b.homing ? "#ff758b" : "#b37bff";
       ctx.beginPath();
       ctx.moveTo(b.r * 2, 0);
       ctx.lineTo(0, -b.r);
