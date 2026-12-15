@@ -33,13 +33,14 @@ const remotes={};
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x87ceeb);scene.fog=new THREE.Fog(0x87ceeb,60,260);
 const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,500);
-const ren=new THREE.WebGLRenderer({antialias:true});
+const ren=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+ren.setPixelRatio(1);
 ren.setSize(innerWidth,innerHeight);ren.shadowMap.enabled=true;document.body.appendChild(ren.domElement);
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
 scene.add(new THREE.HemisphereLight(0xffffff,0x557755,.8));
 const sun=new THREE.DirectionalLight(0xffffff,1);sun.position.set(60,100,40);sun.castShadow=true;
 sun.shadow.camera.left=-60;sun.shadow.camera.right=60;sun.shadow.camera.top=60;sun.shadow.camera.bottom=-60;
-sun.shadow.mapSize.set(2048,2048);scene.add(sun);scene.add(sun.target);
+sun.shadow.mapSize.set(1024,1024);scene.add(sun);scene.add(sun.target);
 
 const MAP=320;
 const TOWNS=[[-130,-78,'ルナリング城下'],[130,78,'クロスポート']];
@@ -131,17 +132,14 @@ for(const [x,z] of [[-130,-78],[130,78],[-130,-120],[130,120],[0,0],[-200,100],[
   m.position.set(x,.15,z);scene.add(m);pads.push(m.position);
 }
 // trees
+const TRG=new THREE.CylinderGeometry(.32,.55,4,6),TLG=new THREE.ConeGeometry(3,3.2,7),TRM=new THREE.MeshLambertMaterial({color:0x5b3a1e}),TLM=new THREE.MeshLambertMaterial({color:0x2e7d32,flatShading:true});
 for(let i=0;i<260;i++){
   const x=R(-310,310),z=R(-310,310);if(TOWNS.some(t=>Math.hypot(x-t[0],z-t[1])<75))continue;
   const g=new THREE.Group();
   const hs=R(.85,1.25);
-  const tr=new THREE.Mesh(new THREE.CylinderGeometry(.32,.55,4,8),new THREE.MeshLambertMaterial({color:0x5b3a1e}));tr.position.y=2;
-  g.add(tr);tr.castShadow=true;
-  const greens=[0x2e7d32];
-  [[3,3.2,3.5]].forEach(([r,h,y],i)=>{
-    const lf=new THREE.Mesh(new THREE.ConeGeometry(r,h,9),new THREE.MeshLambertMaterial({color:greens[i],flatShading:true}));
-    lf.position.y=y+h/2+.4;lf.castShadow=true;g.add(lf);
-  });
+  const tr=new THREE.Mesh(TRG,TRM);tr.position.y=2;
+  g.add(tr);
+  const lf=new THREE.Mesh(TLG,TLM);lf.position.y=3.5+1.6+.4;g.add(lf);
   g.scale.setScalar(1);g.position.set(x,0,z);scene.add(g);
   obs.push({mesh:g,hw:.6,hh:5,hd:.6,hp:100,tree:true,cx:x,cy:5,cz:z});
 }
