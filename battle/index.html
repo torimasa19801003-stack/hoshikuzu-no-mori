@@ -728,7 +728,8 @@ function loop(){
   // HUD
   $('hpb').style.width=Math.max(0,player.hp/2)+'%';
   dmgT-=dt;if(dmgT<=0)$('dmg').style.opacity=0;
-  $('info').innerHTML=`生存者: ${bots.filter(b=>b.alive).length+(player.alive?1:0)+Object.values(remotes).filter(r=>r.alive).length}<br>キル: ${player.kills}<br>${bots.filter(b=>b.boss).map(b=>`<span style="color:#f77">${b.name}: ${b.alive?Math.ceil(b.hp)+'/400':'撃破'}</span>`).join('<br>')}<br>`+(stormT>0?'ストーム縮小まで '+Math.ceil(stormT)+'s':'ストーム縮小中')+(inStorm(player)?'<br><span style="color:#c6f">⚠ ストーム内!</span>':'');
+  const tmHud=Object.values(remotes).map(r=>{const pc=r.alive?Math.max(0,Math.min(100,r.hp/2)):0;return `<div style="margin:4px 0;color:#8ef">🤝 仲間 ${r.alive?Math.ceil(r.hp):'ダウン'}<div style="width:140px;height:8px;background:#333;border:1px solid #000"><div style="width:${pc}%;height:100%;background:${pc>50?'#4f4':pc>25?'#fd3':'#f44'}"></div></div></div>`}).join('');
+  $('info').innerHTML=tmHud+`生存者: ${bots.filter(b=>b.alive).length+(player.alive?1:0)+Object.values(remotes).filter(r=>r.alive).length}<br>キル: ${player.kills}<br>${bots.filter(b=>b.boss).map(b=>`<span style="color:#f77">${b.name}: ${b.alive?Math.ceil(b.hp)+'/400':'撃破'}</span>`).join('<br>')}<br>`+(stormT>0?'ストーム縮小まで '+Math.ceil(stormT)+'s':'ストーム縮小中')+(inStorm(player)?'<br><span style="color:#c6f">⚠ ストーム内!</span>':'');
   $('mat').innerHTML='🪵 木材: '+player.wood+'<br>💚 回復[4]: '+player.med+'<br>⚡ ブースト[5]: '+player.boost+(player.boostT>0?' ('+Math.ceil(player.boostT)+'s)':'');
   $('slots').innerHTML=[0,1,2].map(i=>{const k=player.slots[i];return `<div style="display:inline-block;width:170px;height:50px;margin:0 4px;border:3px solid ${i===player.cur?'#ff0':'#fff8'};background:#0008;line-height:50px;font-size:13px;white-space:nowrap">${i+1}: ${k?WEAPONS[k].name:'-'}</div>`}).join('');
   $('hint').textContent=player.onBus?'Spaceでバスから降りる':player.air?'滑空中 (Shiftで急降下)':(player.slots.some(s=>s)?'':'武器を探して拾おう');
