@@ -594,6 +594,7 @@ const inStorm=e=>Math.hypot(e.pos.x-stormC.x,e.pos.z-stormC.y)>stormR;
 const clock=new THREE.Clock();let t=0;
 function loop(){
   requestAnimationFrame(loop);
+  if(over&&msg.style.display!=='flex')msg.style.display='flex';
   const dt=Math.min(clock.getDelta(),.05);t+=dt;
   if(phase==='lobby'){lobbyUpdate(dt);return}
   if(!player.alive&&locked&&!over)busT+=dt;
