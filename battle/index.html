@@ -186,8 +186,8 @@ const WEAPONS={
   sniper:{name:'スナイパー',slot:2,color:0x8844cc,dmg:100,head:999,cool:1.4,pellets:1,spread:0,auto:false,len:1.0,mag:4,reload:2.5},
   assaultX:{name:'鉄腕ガルドのアサルトライフル',slot:0,color:0xffd700,dmg:48,head:1.5,cool:.09,pellets:1,spread:.01,auto:true,len:.85,special:true,mag:40,reload:1.5},
   shotgunX:{name:'紅蓮ミスティのショットガン',slot:1,color:0xff2d95,dmg:90,head:1.5,cool:.7,pellets:1,spread:.004,auto:false,len:.7,special:true,mag:6,reload:2},
-  rocket:{name:'ロケットランチャー',slot:2,color:0xff6a00,dmg:130,head:1,cool:1.8,pellets:1,spread:0,auto:false,len:1.0,rocket:true,noBot:true,special:true,mag:1,reload:3},
-  sniperX:{name:'氷晶スノウの特別スナイパー',slot:2,color:0x33e0ff,dmg:150,head:999,cool:.9,pellets:1,spread:0,auto:false,len:1.0,special:true,noBot:true,mag:5,reload:2}
+  rocket:{name:'ロケットランチャー',slot:2,color:0xff6a00,dmg:130,head:1,cool:1.8,pellets:1,spread:0,auto:false,len:1.0,rocket:true,special:true,mag:1,reload:3},
+  sniperX:{name:'氷晶スノウの特別スナイパー',slot:2,color:0x33e0ff,dmg:150,head:999,cool:.9,pellets:1,spread:0,auto:false,len:1.0,special:true,mag:5,reload:2}
 };
 const pickups=[];
 const wkeys=['assault','shotgun','sniper'];
@@ -723,7 +723,7 @@ function loop(){
         for(let i=0;i<bw.pellets;i++){
           const o=b.pos.clone();o.y+=b.boss?2.3:1.5;const tp=tgt.pos.clone();tp.y+=1.1;
           const dir=tp.sub(o).normalize();const s=(b.boss?bw.spread+.02:bw.spread+(b.wk&&b.wk.startsWith('sniper')?.012:.04))*(rankOn?.7:1);dir.x+=R(-s,s);dir.y+=R(-s,s);dir.z+=R(-s,s);dir.normalize();
-          if(bw.rocket)fireRocket(o,dir,b,30*(rankOn?1.25:1));else shoot(o,dir,b,(bw.base&&i===0?bw.base:bw.dmg)*(b.boss?.4:.3)*(rankOn?1.25:1));
+          if(bw.rocket)fireRocket(o,dir,b,(b.boss?30:25)*(rankOn?1.25:1));else shoot(o,dir,b,(bw.base&&i===0?bw.base:bw.dmg)*(b.boss?.4:.3)*(rankOn?1.25:1));
         }}
     }else{
       if(b.wt<=0){b.wt=R(2,5);const a=R(0,6.28);b.wander.set(Math.cos(a),0,Math.sin(a))}
