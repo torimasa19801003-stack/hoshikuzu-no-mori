@@ -390,7 +390,7 @@ function lobbyUpdate(dt){
   optPads.forEach((p,i)=>p.m.material.color.setHex(i===botOpt?0xffee33:0x886622));
   startPad.scale.setScalar(1+Math.sin(t*4)*.04);
   rankPad.material.color.setHex(rankOn?0xff3355:0x663399);
-  lobbyHud.innerHTML=(online.on?`🌐 デュオ部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':'チームメイト待ち (最大2人)'}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス2体)`):'ホストの開始を待っています…'}`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス2体)`))+`<br>🏆 ${rankText(rankPts)}<br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
+  lobbyHud.innerHTML=(online.on?`🌐 デュオ部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':'チームメイト待ち (最大2人)'}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス2体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス2体)`))+`<br>🏆 ${rankText(rankPts)}<br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
   cam.position.set(lp.x,1.7,lp.z);cam.rotation.set(-player.pitch,player.yaw,0,'YXZ');cam.updateMatrixWorld();
   ren.render(lobbyScene,cam);
 }
@@ -786,30 +786,31 @@ function initNet(){
   const hostId='mbrv1-'+ROOM;
   const cfg={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}]}};
   let isHost=false;try{isHost=sessionStorage.getItem('mbr_host')===ROOM}catch(e){}
-  let tries=0;
+  const dbg=m=>{online.dbg=(online.dbg||[]).concat(m).slice(-4)};dbg(isHost?'役割:ホスト':'役割:参加者');
   const tryHost=()=>{
-    const p=new P(hostId,cfg);
-    p.on('open',()=>{online.host=true;online.status='ホスト'});
+    const p=new P(hostId,cfg);dbg('ホスト登録中');
+    p.on('open',()=>{online.host=true;online.status='ホスト';dbg('ホスト登録OK')});
     p.on('connection',c=>{
       if(online.conns.length>=1){c.on('open',()=>{c.send({t:'full',f:online.id});setTimeout(()=>c.close(),300)});return}
-      online.conns.push(c);c.on('data',m=>onNetData(m,c));c.on('close',()=>{online.conns=online.conns.filter(x=>x!==c)})});
+      dbg('参加者が接続');online.conns.push(c);c.on('data',m=>onNetData(m,c));c.on('close',()=>{online.conns=online.conns.filter(x=>x!==c)})});
     p.on('error',e=>{
+      dbg('host err '+e.type);
       if(e.type==='unavailable-id'){p.destroy();online.status='ホストを探しています…';fails=0;joinGuest()}
       else{online.status='通信エラー: '+e.type;p.destroy();setTimeout(tryHost,4000)}
     });
   };
   let fails=0;
   const joinGuest=()=>{
-    const p=new P(undefined,cfg);
+    const p=new P(undefined,cfg);dbg('サーバー接続中');
     const retry=()=>{try{p.destroy()}catch(e){}online.hc=null;fails++;if(fails>=(isHost?3:6)){isHost=true;fails=0;setTimeout(tryHost,Math.random()*1500);return}online.status='ホストを探しています…('+fails+')';setTimeout(joinGuest,2000)};
     p.on('open',()=>{
-      const c=p.connect(hostId,{reliable:true});
-      const to=setTimeout(()=>{if(!c.open)retry()},10000);
-      c.on('open',()=>{clearTimeout(to);online.hc=c;online.status='参加中'});
+      dbg('サーバーOK→ホストへ接続');const c=p.connect(hostId,{reliable:true});c.on('error',e=>dbg('conn err '+e.type));
+      const to=setTimeout(()=>{if(!c.open){dbg('接続タイムアウト');retry()}},10000);
+      c.on('open',()=>{clearTimeout(to);online.hc=c;online.status='参加中';dbg('ホストと接続OK')});
       c.on('data',m=>netHandle(m));
       c.on('close',()=>{online.status='ホストと切断'});
     });
-    p.on('error',e=>{if(e.type==='peer-unavailable'||e.type==='network'||e.type==='server-error'||e.type==='socket-error')retry();else online.status='通信エラー: '+e.type});
+    p.on('error',e=>{dbg('guest err '+e.type);if(e.type==='peer-unavailable'||e.type==='network'||e.type==='server-error'||e.type==='socket-error')retry();else online.status='通信エラー: '+e.type});
   };
   if(isHost)tryHost();else joinGuest();
 }
