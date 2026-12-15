@@ -138,10 +138,67 @@ function spawnWood(x,y,z){
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,6,6),new THREE.MeshBasicMaterial({color:0xc08040,transparent:true,opacity:.4}));
   beam.position.y=3;m.add(beam);m.position.set(x,y,z);scene.add(m);woods.push(m);
 }
+const _mc={};
+const mat=(c,e)=>{const k=c+'_'+(e||0);return _mc[k]||(_mc[k]=new THREE.MeshLambertMaterial({color:c,emissive:e||0}))};
+function part(g,geo,c,x,y,z,rx=0,e){const m=new THREE.Mesh(geo,mat(c,e));m.position.set(x,y,z);m.rotation.x=rx;g.add(m);return m}
+const bx=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+const cyl=(r,l,s=12)=>{const g=new THREE.CylinderGeometry(r,r,l,s);g.rotateX(Math.PI/2);return g};
+function makeGun(k){
+  const g=new THREE.Group(),w=WEAPONS[k],sp=w.special,L=w.len;
+  const dark=0x2b2e33,metal=0x555a62,accent=sp?w.color:0x777777,glow=sp?w.color:0;
+  if(k.startsWith('assault')){
+    part(g,bx(.1,.14,.5),dark,0,0,0);                       // receiver
+    part(g,cyl(.025,.4),metal,0,.03,-.45);                  // barrel
+    part(g,cyl(.04,.1),sp?accent:0x111111,0,.03,-.68,0,glow); // muzzle
+    part(g,bx(.07,.07,.3),0x3a3a3a,0,.02,-.25);             // handguard
+    part(g,bx(.07,.22,.09),metal,0,-.16,-.04,.25);          // magazine
+    part(g,bx(.06,.16,.07),dark,0,-.12,.17,-.3);            // grip
+    part(g,bx(.08,.12,.28),sp?0x6a5200:0x3b3f2c,0,-.01,.38); // stock
+    part(g,bx(.04,.05,.12),accent,0,.1,-.05,0,glow);        // sight
+  }else if(k.startsWith('shotgun')){
+    part(g,cyl(.035,.7),metal,0,.03,-.3);                   // barrel
+    part(g,cyl(.03,.55),dark,0,-.03,-.25);                  // mag tube
+    part(g,bx(.09,.09,.22),sp?accent:0x8a5a2b,0,-.03,-.35,0,glow); // pump
+    part(g,bx(.1,.13,.3),dark,0,0,.05);                     // receiver
+    part(g,bx(.08,.14,.4),sp?0x6a1040:0x7a4a22,0,-.04,.35,-.12); // stock
+    part(g,bx(.05,.05,.04),accent,0,.09,-.62,0,glow);       // front sight
+  }else{
+    part(g,bx(.09,.13,.6),dark,0,0,.05);                    // body
+    part(g,cyl(.022,.9),metal,0,.03,-.65);                  // long barrel
+    part(g,cyl(.035,.08),0x111111,0,.03,-1.12);             // muzzle brake
+    part(g,cyl(.05,.3),0x111111,0,.15,-.1);                 // scope tube
+    part(g,cyl(.065,.05),0x224488,0,.15,-.27,0,0x112244);   // lens
+    part(g,cyl(.06,.05),0x224488,0,.15,.07,0,0x112244);
+    part(g,bx(.03,.1,.03),metal,0,.08,-.1);                 // scope mount
+    part(g,bx(.08,.15,.35),0x2f3a2a,0,-.02,.5,-.1);         // stock
+    part(g,bx(.06,.18,.07),dark,0,-.14,.18,-.25);           // grip
+    part(g,bx(.02,.2,.02),metal,-.06,-.1,-.7,.2);           // bipod
+    part(g,bx(.02,.2,.02),metal,.06,-.1,-.7,.2);
+  }
+  return g;
+}
+function makeItemModel(t){
+  const g=new THREE.Group();
+  if(t==='med'){
+    part(g,bx(.6,.42,.28),0xf2f2f2,0,0,0);
+    part(g,bx(.34,.1,.3),0xdd1122,0,0,0,0,0x440000);        // red cross
+    part(g,bx(.1,.34,.3),0xdd1122,0,0,0,0,0x440000);
+    part(g,bx(.3,.08,.1),0x999999,0,.25,0);                 // handle
+    part(g,bx(.62,.04,.3),0xcccccc,0,.22,0);
+  }else{
+    part(g,cyl(.16,.5,16),0x1a90d9,0,0,0,Math.PI/2,0x063050); // can
+    part(g,cyl(.165,.06,16),0xcccccc,0,.28,0,Math.PI/2);
+    part(g,cyl(.165,.06,16),0xcccccc,0,-.28,0,Math.PI/2);
+    part(g,cyl(.05,.12,10),0xffe14a,0,.36,0,Math.PI/2,0x554400); // cap
+    part(g,bx(.1,.3,.34),0xffe14a,0,0,0,0,0x887700);        // lightning mark
+    part(g,bx(.1,.16,.34),0xffe14a,.06,-.05,0,0,0x887700);
+  }
+  return g;
+}
 const items=[];
 const ITEMS={med:{c:0x33ff66,n:'回復キット'},boost:{c:0x33ccff,n:'ダッシュブースト'}};
 function spawnItem(t,x,y,z){
-  const m=new THREE.Mesh(t==='med'?new THREE.BoxGeometry(.5,.5,.5):new THREE.OctahedronGeometry(.4),new THREE.MeshBasicMaterial({color:ITEMS[t].c}));
+  const m=makeItemModel(t);
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,6,6),new THREE.MeshBasicMaterial({color:ITEMS[t].c,transparent:true,opacity:.4}));
   beam.position.y=3;m.add(beam);m.position.set(x,y,z);scene.add(m);items.push({t,mesh:m});
 }
@@ -153,10 +210,10 @@ function useMed(){if(player.med>0&&player.hp<200){player.med--;player.hp=Math.mi
 function useBoost(){if(player.boost>0&&player.boostT<=0){player.boost--;player.boostT=10;feed('ダッシュブースト! 10秒')}}
 function spawnPickup(k,x,y,z){
   const w=WEAPONS[k];
-  const m=new THREE.Mesh(new THREE.BoxGeometry(.3,.3,w.len),new THREE.MeshBasicMaterial({color:w.color}));
+  const m=makeGun(k);m.scale.setScalar(1.4);
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,6,6),new THREE.MeshBasicMaterial({color:w.color,transparent:true,opacity:.4}));
-  beam.position.y=3;m.add(beam);
-  if(w.special)m.scale.setScalar(1.8);
+  beam.position.y=3/1.4;m.add(beam);
+  if(w.special)m.scale.setScalar(2.2);
   m.position.set(x,y,z);scene.add(m);pickups.push({k,mesh:m});
 }
 for(let i=0;i<110;i++){
@@ -179,9 +236,9 @@ for(const bd of [{name:'鉄腕のガルド',wk:'assaultX',color:0xb00020,ti:0},{
   bots.push({pos:home.clone(),vel:new THREE.Vector3(),hp:400,maxHp:400,yaw:0,mesh,cool:1,wander:new THREE.Vector3(),wt:0,alive:true,onBus:false,air:false,ti:bd.ti,tx:0,tz:0,wk:bd.wk,kills:0,boss:true,name:bd.name,home});
   mesh.position.copy(home);
 }
-const vm=new THREE.Mesh(new THREE.BoxGeometry(.12,.14,.8),new THREE.MeshLambertMaterial({color:0x444444}));
+const vm=new THREE.Group();let vmKey=null;
 vm.position.set(.3,-.28,-.6);vm.visible=false;cam.add(vm);scene.add(cam);
-function selectSlot(i){player.cur=i;const k=player.slots[i];vm.visible=!!k;if(k){const w=WEAPONS[k];vm.material.color.setHex(w.color);vm.scale.set(1,1,w.len/.7)}}
+function selectSlot(i){player.cur=i;const k=player.slots[i];vm.visible=!!k;if(k&&k!==vmKey){vmKey=k;vm.clear();const m=makeGun(k);m.scale.setScalar(.55);m.rotation.y=0;vm.add(m)}}
 const bus=new THREE.Group();
 {const b=new THREE.Mesh(new THREE.BoxGeometry(5,4,12),new THREE.MeshLambertMaterial({color:0x3a8fd9}));
  const top=new THREE.Mesh(new THREE.BoxGeometry(5.2,1,8),new THREE.MeshLambertMaterial({color:0xffd23a}));top.position.y=2.5;
