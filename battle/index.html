@@ -28,6 +28,7 @@ let rng=Math.random;
 if(ROOM){let a=0;for(const ch of ROOM)a=(Math.imul(a,31)+ch.charCodeAt(0))|0;
   rng=()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=(t+Math.imul(t^t>>>7,61|t))^t;return((t^t>>>14)>>>0)/4294967296}}
 const R=(a,b)=>a+rng()*(b-a);
+const MODE=Math.min(4,Math.max(2,+((location.hash.match(/m=(\d)/)||[])[1])||2));const MODEN={2:'デュオ',3:'トリオ',4:'スクワッド'}[MODE];
 const online={on:!!ROOM,host:false,id:Math.random().toString(36).slice(2,8),conns:[],hc:null,status:'接続中…',started:false,n:0};
 const remotes={};
 const scene=new THREE.Scene();
@@ -375,8 +376,10 @@ lobbyLabel('RANK ON/OFF',0,3,4,5,'#fc8');
 let onRankPad=false;
 const netPad=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,.15,32),new THREE.MeshBasicMaterial({color:0x22ccff}));netPad.position.set(10,.08,4);lobbyScene.add(netPad);
 lobbyLabel(ROOM?'オフラインに戻る':'デュオ部屋を作る',10,3,4,6,'#8ef');
+const netPads=[{n:2,x:10,z:4,m:netPad},{n:3,x:14,z:-3},{n:4,x:9,z:10}];
+for(const q of netPads.slice(1)){q.m=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,.15,32),new THREE.MeshBasicMaterial({color:q.n===3?0x22ffaa:0xaa66ff}));q.m.position.set(q.x,.08,q.z);lobbyScene.add(q.m);lobbyLabel(ROOM?'オフラインに戻る':(q.n===3?'トリオ部屋を作る':'スクワッド部屋を作る'),q.x,3,q.z,6,'#8ef')}
 let netHold=0;
-function netLink(){return location.href.split('#')[0]+'#room='+ROOM}
+function netLink(){return location.href.split('#')[0]+'#room='+ROOM+(MODE>2?'&m='+MODE:'')}
 function startBattle(){
   phase='battle';lobbyHud.style.display='none';$('hud').style.display='';
   online.started=true;const now=performance.now();Object.values(remotes).forEach(r=>r.seen=now);
@@ -394,8 +397,8 @@ function lobbyUpdate(dt){
     optPads.forEach((p,i)=>{if(Math.hypot(lp.x-p.x,lp.z-p.z)<2.2)botOpt=i});
     const onR=Math.hypot(lp.x-rankPad.position.x,lp.z-rankPad.position.z)<2.2;
     if(onR&&!onRankPad)rankOn=!rankOn;onRankPad=onR;
-    if(Math.hypot(lp.x-netPad.position.x,lp.z-netPad.position.z)<2.2){netHold+=dt;if(netHold>1){
-      if(ROOM)location.hash='';else{const code=Math.random().toString(36).slice(2,8);location.hash='room='+code;try{sessionStorage.setItem('mbr_host',code)}catch(e){}try{navigator.clipboard.writeText(location.href.split('#')[0]+'#room='+code)}catch(e){}}
+    const np=netPads.find(q=>Math.hypot(lp.x-q.x,lp.z-q.z)<2.2);if(np){netHold+=dt;if(netHold>1){
+      if(ROOM)location.hash='';else{const code=Math.random().toString(36).slice(2,8);const hs='room='+code+(np.n>2?'&m='+np.n:'');location.hash=hs;try{sessionStorage.setItem('mbr_host',code)}catch(e){}try{navigator.clipboard.writeText(location.href.split('#')[0]+'#'+hs)}catch(e){}}
       location.reload();return}}else netHold=0;
     if(Math.hypot(lp.x-startPad.position.x,lp.z-startPad.position.z)<3.2)startHold+=dt;else startHold=0;
     if(keys.Enter)startHold=2;
@@ -407,7 +410,7 @@ function lobbyUpdate(dt){
   optPads.forEach((p,i)=>p.m.material.color.setHex(i===botOpt?0xffee33:0x886622));
   startPad.scale.setScalar(1+Math.sin(t*4)*.04);
   rankPad.material.color.setHex(rankOn?0xff3355:0x663399);
-  lobbyHud.innerHTML=(online.on?`🌐 デュオ部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':'チームメイト待ち (最大2人)'}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🏆 ${rankText(rankPts)}<br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
+  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':'チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)'}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🏆 ${rankText(rankPts)}<br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
   cam.position.set(lp.x,1.7,lp.z);cam.rotation.set(-player.pitch,player.yaw,0,'YXZ');cam.updateMatrixWorld();
   ren.render(lobbyScene,cam);
 }
@@ -804,7 +807,7 @@ function remoteOf(id){
 }
 function netHandle(m){
   if(m.f===online.id)return;
-  if(m.t==='full'){online.status='満員(デュオは2人まで)';return}
+  if(m.t==='full'){online.status='満員('+MODEN+'は'+MODE+'人まで)';return}
   if(m.t==='h'){remoteOf(m.f);return}
   if(m.t==='start'){if(phase==='lobby'&&!online.host)startBattle();return}
   const r=remoteOf(m.f);
@@ -844,7 +847,7 @@ function initNet(){
     const p=new P(hostId,cfg);dbg('ホスト登録中');
     p.on('open',()=>{online.host=true;online.status='ホスト';dbg('ホスト登録OK')});
     p.on('connection',c=>{
-      if(online.conns.length>=1){c.on('open',()=>{c.send({t:'full',f:online.id});setTimeout(()=>c.close(),300)});return}
+      if(online.conns.length>=MODE-1){c.on('open',()=>{c.send({t:'full',f:online.id});setTimeout(()=>c.close(),300)});return}
       dbg('参加者が接続');online.conns.push(c);c.on('data',m=>onNetData(m,c));c.on('close',()=>{online.conns=online.conns.filter(x=>x!==c)})});
     p.on('error',e=>{
       dbg('host err '+e.type);
