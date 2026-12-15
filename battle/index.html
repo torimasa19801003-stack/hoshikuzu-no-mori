@@ -325,9 +325,9 @@ addEventListener('keydown',e=>{keys[e.code]=true;if((over&&(e.code==='KeyR'||e.c
   if(e.code==='KeyQ')build('wall');if(e.code==='KeyE')build('stairs');if(e.code==='KeyR')build('floor');
   if(e.code==='KeyC'&&keys.ShiftLeft&&player.ground&&player.slide<=0&&(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD))player.slide=.8;});
 addEventListener('keyup',e=>keys[e.code]=false);
-addEventListener('mousedown',e=>{if(!locked){ren.domElement.requestPointerLock();return}if(e.button===0){fire=true;fireBuf=.4}if(e.button===2)ads=true});
+addEventListener('mousedown',e=>{if(over)return;if(!locked){ren.domElement.requestPointerLock();return}if(e.button===0){fire=true;fireBuf=.4}if(e.button===2)ads=true});
 addEventListener('mouseup',e=>{if(e.button===0)fire=false;if(e.button===2)ads=false});
-document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===ren.domElement;msg.style.display=locked||over?'none':'flex'});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===ren.domElement;msg.style.display=over?'flex':locked?'none':'flex'});
 addEventListener('mousemove',e=>{if(!locked)return;const s=.0025*(cam.fov/70);player.yaw-=e.movementX*s;player.pitch=Math.max(-1.2,Math.min(1.2,player.pitch+e.movementY*s))});
 const $=id=>document.getElementById(id);const msg=$('msg');
 let over=false;
