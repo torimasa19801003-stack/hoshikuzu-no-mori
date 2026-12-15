@@ -793,13 +793,14 @@ function initNet(){
       if(online.conns.length>=1){c.on('open',()=>{c.send({t:'full',f:online.id});setTimeout(()=>c.close(),300)});return}
       online.conns.push(c);c.on('data',m=>onNetData(m,c));c.on('close',()=>{online.conns=online.conns.filter(x=>x!==c)})});
     p.on('error',e=>{
-      if(e.type==='unavailable-id'){p.destroy();online.status='再接続中…';setTimeout(tryHost,3000)}
+      if(e.type==='unavailable-id'){p.destroy();online.status='ホストを探しています…';fails=0;joinGuest()}
       else{online.status='通信エラー: '+e.type;p.destroy();setTimeout(tryHost,4000)}
     });
   };
+  let fails=0;
   const joinGuest=()=>{
     const p=new P(undefined,cfg);
-    const retry=()=>{try{p.destroy()}catch(e){}online.hc=null;online.status='ホストを探しています…';setTimeout(joinGuest,2000)};
+    const retry=()=>{try{p.destroy()}catch(e){}online.hc=null;fails++;if(fails>=(isHost?3:6)){isHost=true;fails=0;setTimeout(tryHost,Math.random()*1500);return}online.status='ホストを探しています…('+fails+')';setTimeout(joinGuest,2000)};
     p.on('open',()=>{
       const c=p.connect(hostId,{reliable:true});
       const to=setTimeout(()=>{if(!c.open)retry()},10000);
