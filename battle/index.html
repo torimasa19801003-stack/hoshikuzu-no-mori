@@ -406,7 +406,7 @@ function build(type){
   const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
   const p=player.pos.clone().addScaledVector(f,3.5);
   let o;
-  if(type==='wall'){o=addBox(5,4,.4,p.x,player.pos.y+2,p.z,0xe0c8a0,{hp:150,map:TEX.wood,tile:2.5});
+  if(type==='wall'){o=addBox(5,4,.4,p.x,player.pos.y+2,p.z,0xc9a66b,{hp:150});
     o.mesh.rotation.y=player.yaw;o.rot=player.yaw;o.hw=2.5*Math.abs(Math.cos(player.yaw))+.2*Math.abs(Math.sin(player.yaw));o.hd=2.5*Math.abs(Math.sin(player.yaw))+.2*Math.abs(Math.cos(player.yaw));}
   else if(type==='stairs'){
     if(player.wood<10){return}player.wood-=10;
@@ -414,10 +414,10 @@ function build(type){
     const y0=player.pos.y,bx=player.pos.x+sx*1.2,bz=player.pos.z+sz*1.2;
     for(let i=0;i<8;i++){
       const top=y0+.5*(i+1),h=top-(y0-.4);
-      addBox(ax?.8:3,h,ax?3:.8,bx+sx*.8*i,y0-.4+h/2,bz+sz*.8*i,0xd8b888,{hp:150,map:TEX.wood,tile:2.5});
+      addBox(ax?.8:3,h,ax?3:.8,bx+sx*.8*i,y0-.4+h/2,bz+sz*.8*i,0xb08d57,{hp:150});
     }
   }
-  else{o=addBox(5,.4,5,p.x,player.pos.y-.2,p.z,0xd8b888,{hp:150,map:TEX.wood,tile:2.5});}
+  else{o=addBox(5,.4,5,p.x,player.pos.y-.2,p.z,0xb08d57,{hp:150});}
 }
 
 // collision helpers
