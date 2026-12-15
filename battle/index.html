@@ -248,10 +248,10 @@ function makeItemModel(t){
 }
 const items=[];
 const ITEMS={med:{c:0x33ff66,n:'回復キット'},boost:{c:0x33ccff,n:'ダッシュブースト'}};
-function spawnItem(t,x,y,z){
+function spawnItem(t,x,y,z,id){
   const m=makeItemModel(t);
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,6,6),new THREE.MeshBasicMaterial({color:ITEMS[t].c,transparent:true,opacity:.4}));
-  beam.position.y=3;m.add(beam);m.position.set(x,y,z);scene.add(m);items.push({t,mesh:m});
+  beam.position.y=3;m.add(beam);m.position.set(x,y,z);scene.add(m);items.push({t,mesh:m,id});
 }
 for(let i=0;i<70;i++){
   const tt=i<20?TOWNS[0]:i<40?TOWNS[1]:null,lim=tt?55:300;
@@ -359,14 +359,14 @@ const rankPad=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,.15,32),new THRE
 lobbyLabel('RANK ON/OFF',0,3,4,5,'#fc8');
 let onRankPad=false;
 const netPad=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,.15,32),new THREE.MeshBasicMaterial({color:0x22ccff}));netPad.position.set(10,.08,4);lobbyScene.add(netPad);
-lobbyLabel(ROOM?'オフラインに戻る':'オンライン部屋を作る',10,3,4,6,'#8ef');
+lobbyLabel(ROOM?'オフラインに戻る':'デュオ部屋を作る',10,3,4,6,'#8ef');
 let netHold=0;
 function netLink(){return location.href.split('#')[0]+'#room='+ROOM}
 function startBattle(){
   phase='battle';lobbyHud.style.display='none';$('hud').style.display='';
   online.started=true;const now=performance.now();Object.values(remotes).forEach(r=>r.seen=now);
   const norm=bots.filter(b=>!b.boss).sort(()=>Math.random()-.5);
-  if(online.on)bots.forEach(b=>{b.alive=false;b.onBus=false;b.mesh.visible=false});
+  if(online.on&&!online.host)bots.forEach(b=>{b.alive=false;b.onBus=false;b.mesh.visible=false});
   else norm.slice(BOT_OPTS[botOpt].c).forEach(b=>{b.alive=false;b.onBus=false;b.mesh.visible=false});
   msg.innerHTML=battleHtml;cam.fov=70;cam.updateProjectionMatrix();clock.getDelta();
 }
@@ -392,7 +392,7 @@ function lobbyUpdate(dt){
   optPads.forEach((p,i)=>p.m.material.color.setHex(i===botOpt?0xffee33:0x886622));
   startPad.scale.setScalar(1+Math.sin(t*4)*.04);
   rankPad.material.color.setHex(rankOn?0xff3355:0x663399);
-  lobbyHud.innerHTML=(online.on?`🌐 オンライン部屋 ${ROOM} (${online.status}) 参加者: ${Object.keys(remotes).length+1}人<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:'緑のパッドかEnterで全員開始 (ボットなし・対人戦)'):'ホストの開始を待っています…'}`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス2体)`))+`<br>🏆 ${rankText(rankPts)}<br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
+  lobbyHud.innerHTML=(online.on?`🌐 デュオ部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':'チームメイト待ち (最大2人)'}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス2体)`):'ホストの開始を待っています…'}`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス2体)`))+`<br>🏆 ${rankText(rankPts)}<br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
   cam.position.set(lp.x,1.7,lp.z);cam.rotation.set(-player.pitch,player.yaw,0,'YXZ');cam.updateMatrixWorld();
   ren.render(lobbyScene,cam);
 }
@@ -465,7 +465,7 @@ function showDmg(n,head){
 function shoot(origin,dir,shooter,dmg,headMul=1.5){
   ray.set(origin,dir);ray.far=400;
   const targets=[];
-  const ents=[player,...bots,...Object.values(remotes)].filter(e=>e.alive&&!e.onBus&&e!==shooter);
+  const ents=[player,...bots,...(shooter===player?[]:Object.values(remotes))].filter(e=>e.alive&&!e.onBus&&e!==shooter);
   let hitDist=400,hitEnt=null,hitObs=null;
   for(const o of obs){const h=ray.intersectObject(o.mesh,true)[0];if(h&&h.distance<hitDist){hitDist=h.distance;hitObs=o;hitEnt=null}}
   for(const e of ents){
@@ -483,12 +483,12 @@ function shoot(origin,dir,shooter,dmg,headMul=1.5){
     damage(hitEnt,d,shooter);
   }
   else if(hitObs&&isFinite(hitObs.hp)){
-    if(online.on&&shooter===player)netSend({t:'oh',id:hitObs.id,d:dmg});
+    if(online.on)netSend({t:'oh',id:hitObs.id,d:dmg});
     if(shooter===player&&hitObs.tree)player.wood=Math.min(999,player.wood+4);
     hurtObs(hitObs,dmg);
   }
   const end=origin.clone().addScaledVector(dir,hitDist);
-  if(online.on&&shooter===player)netSend({t:'sh',a:[origin.x,origin.y,origin.z],b:[end.x,end.y,end.z]});
+  if(online.on)netSend({t:'sh',a:[origin.x,origin.y,origin.z],b:[end.x,end.y,end.z]});
   addTracer(origin.clone().addScaledVector(dir,1),end);
 }
 function hurtObs(o,d){o.hp-=d;if(o.hp<=0&&obs.includes(o))removeObs(o)}
@@ -497,22 +497,33 @@ function addTracer(a,b){
 }
 function damage(e,d,by){
   if(e.remote){netSend({t:'hit',to:e.id,d});return}
+  if(online.on&&!online.host&&e!==player){netSend({t:'bh',i:bots.indexOf(e),d});return}
   e.hp-=d;
   if(e===player){$('flash').style.opacity=.5;setTimeout(()=>$('flash').style.opacity=0,120)}
   if(e.hp<=0&&e.alive){
     e.alive=false;e.mesh.visible=false;
-    if(by&&by!==e){by.kills++;if(by===player){feed(e.boss?`${e.name}撃破! 特別武器ドロップ (${player.kills})`:`キル! (${player.kills})`)}}
-    if(e!==player&&e.wk)spawnPickup(e.wk,e.pos.x,e.pos.y+.8,e.pos.z);
-    if(e!==player){spawnWood(e.pos.x+1,e.pos.y+.6,e.pos.z+1);if(Math.random()<.4)spawnItem(Math.random()<.5?'med':'boost',e.pos.x-1,e.pos.y+.6,e.pos.z-1)}
-    if(e===player&&online.on){
-      player.slots.forEach(k=>{if(k){const id='d'+online.id+(dropN++);spawnPickup(k,e.pos.x,e.pos.y+.8,e.pos.z,id);netSend({t:'dp',k,x:e.pos.x,y:e.pos.y+.8,z:e.pos.z,id})}});
-      netSend({t:'dead',by:by&&by.remote?by.id:null});
+    if(by&&by!==e){by.kills++;if(by===player){feed(e.boss?`${e.name}撃破! 特別武器ドロップ (${player.kills})`:`キル! (${player.kills})`)}
+      else if(by.remote)netSend({t:'kill',to:by.id,b:e.boss?e.name:''})}
+    if(e!==player){
+      if(e.wk)dropWeapon(e.wk,e.pos.x,e.pos.y+.8,e.pos.z);
+      dropWood(e.pos.x+1,e.pos.y+.6,e.pos.z+1);if(Math.random()<.4)dropItem(Math.random()<.5?'med':'boost',e.pos.x-1,e.pos.y+.6,e.pos.z-1);
     }
-    if(e===player)end(false);else checkWin();
+    if(e===player){
+      if(online.on){
+        player.slots.forEach(k=>{if(k)dropWeapon(k,e.pos.x,e.pos.y+.8,e.pos.z)});
+        netSend({t:'dead'});feed('ダウン… チームメイトを観戦');
+      }else end(false);
+    }else checkWin();
   }
 }
 let feedT=0;function feed(s){$('feed').textContent=s;feedT=2.5}
-function checkWin(){if(!online.on&&!bots.some(b=>b.alive))end(true)}
+function dropWeapon(k,x,y,z){const id=online.on?'d'+online.id+(dropN++):undefined;spawnPickup(k,x,y,z,id);if(online.on)netSend({t:'dp',k,x,y,z,id})}
+function dropItem(t,x,y,z){const id=online.on?'e'+online.id+(dropN++):undefined;spawnItem(t,x,y,z,id);if(online.on)netSend({t:'di',ty:t,x,y,z,id})}
+function dropWood(x,y,z){spawnWood(x,y,z);if(online.on)netSend({t:'wd',x,y,z})}
+function checkWin(){
+  if(online.on&&!online.host)return;
+  if(!bots.some(b=>b.alive)){if(online.on)netSend({t:'win'});end(true)}
+}
 function end(win){
   over=true;document.exitPointerLock();msg.style.display='flex';
   let rk='';
@@ -536,7 +547,8 @@ function loop(){
   requestAnimationFrame(loop);
   const dt=Math.min(clock.getDelta(),.05);t+=dt;
   if(phase==='lobby'){lobbyUpdate(dt);return}
-  if(locked&&!over){
+  if(!player.alive&&locked&&!over)busT+=dt;
+  if(locked&&!over&&player.alive){
     busT+=dt;
     const bp=busPos(Math.min(1,busT/BUS_DUR));
     bus.position.copy(bp);bus.visible=busT<BUS_DUR+3;bus.rotation.y=-Math.atan2(384,640)+Math.PI/2;
@@ -610,6 +622,10 @@ function loop(){
   }
   // bots
   if(!over)for(const b of bots){
+    if(online.on&&!online.host){
+      if(b.tp){b.pos.lerp(b.tp,Math.min(1,dt*10));b.mesh.visible=b.alive&&!b.onBus;b.mesh.position.copy(b.pos);b.mesh.rotation.y=b.yaw+Math.PI}
+      continue;
+    }
     if(!b.alive)continue;
     if(b.onBus){
       b.pos.copy(busPos(Math.min(1,busT/BUS_DUR)));
@@ -628,7 +644,7 @@ function loop(){
     }
     if(inStorm(b)){damage(b,5*dt*(1+t/120),null);if(!b.alive)continue}
     let tgt=null,dist=1e9;
-    for(const e of [player,...bots]){
+    for(const e of [player,...bots,...Object.values(remotes)]){
       if(e===b||!e.alive||e.onBus)continue;
       const d=e.pos.distanceTo(b.pos);if(d<dist){dist=d;tgt=e}
     }
@@ -638,11 +654,11 @@ function loop(){
     // find nearest weapon pickup when unarmed
     let pk=null,pd=1e9;
     if(!b.boss)for(const p of pickups){if(bw&&(bw.special||!WEAPONS[p.k].special))continue;const d=Math.hypot(p.mesh.position.x-b.pos.x,p.mesh.position.z-b.pos.z);if(d<pd){pd=d;pk=p}}
-    if(pk&&pd<2){if(b.wk)spawnPickup(b.wk,b.pos.x+1.5,b.pos.y+.8,b.pos.z);b.wk=pk.k;scene.remove(pk.mesh);pickups.splice(pickups.indexOf(pk),1);pk=null}
+    if(pk&&pd<2){if(b.wk)dropWeapon(b.wk,b.pos.x+1.5,b.pos.y+.8,b.pos.z);b.wk=pk.k;if(online.on)netSend({t:'pk',id:pk.id});scene.remove(pk.mesh);pickups.splice(pickups.indexOf(pk),1);pk=null}
     // items: pick up, use
     let ik=null,idist=1e9;
     for(const it of items){const d=Math.hypot(it.mesh.position.x-b.pos.x,it.mesh.position.z-b.pos.z);if(d<idist){idist=d;ik=it}}
-    if(ik&&idist<2){b[ik.t]=(b[ik.t]||0)+1;scene.remove(ik.mesh);items.splice(items.indexOf(ik),1);ik=null}
+    if(ik&&idist<2){b[ik.t]=(b[ik.t]||0)+1;if(online.on)netSend({t:'ik',id:ik.id});scene.remove(ik.mesh);items.splice(items.indexOf(ik),1);ik=null}
     if(b.hp<110&&(b.med||0)>0&&(b.medT=(b.medT||0)-dt)<=0){b.med--;b.hp=Math.min(b.maxHp||200,b.hp+80);b.medT=3}
     if((b.boostT||0)>0)b.boostT-=dt;
     else if((b.boost||0)>0&&(inStorm(b)||(tgt&&dist<40&&b.hp<140))){b.boost--;b.boostT=10}
@@ -687,7 +703,7 @@ function loop(){
       r.mesh.visible=r.alive&&!r.onBus&&phase==='battle';r.mesh.position.copy(r.pos);r.mesh.rotation.y=r.yaw+Math.PI;
       if(online.started&&r.alive&&nowMs-r.seen>6000)r.alive=false;
     }
-    if(online.started&&!over&&player.alive&&busT>3){const rs=Object.values(remotes);if(rs.length&&!rs.some(r=>r.alive))end(true)}
+    if(online.started&&!over&&!player.alive&&Object.values(remotes).every(r=>!r.alive))end(false);
   }
   // storm shrink
   if(locked)stormT-=dt;
@@ -700,6 +716,7 @@ function loop(){
   const eyeT=(player.slide>0||keys.KeyC)?1.0:1.7;eyeH+=(eyeT-eyeH)*Math.min(1,dt*12);
   cam.position.set(player.pos.x,player.pos.y+eyeH,player.pos.z);
   cam.rotation.set(-player.pitch,player.yaw,0,'YXZ');
+  if(!player.alive&&!over){const tm=Object.values(remotes).find(r=>r.alive);if(tm){cam.position.set(tm.pos.x,tm.pos.y+1.7,tm.pos.z);cam.rotation.set(-(tm.pitch||0),tm.yaw,0,'YXZ');tm.mesh.visible=false}}
   const cw=player.slots[player.cur];
   const fovT=ads&&cw?(cw==='sniper'?15:45):70;
   cam.fov+=(fovT-cam.fov)*Math.min(1,dt*14);cam.updateProjectionMatrix();
@@ -713,7 +730,7 @@ function loop(){
   // HUD
   $('hpb').style.width=Math.max(0,player.hp/2)+'%';
   dmgT-=dt;if(dmgT<=0)$('dmg').style.opacity=0;
-  $('info').innerHTML=`生存者: ${bots.filter(b=>b.alive).length+(player.alive?1:0)+Object.values(remotes).filter(r=>r.alive).length}<br>キル: ${player.kills}<br>${online.on?'':bots.filter(b=>b.boss).map(b=>`<span style="color:#f77">${b.name}: ${b.alive?Math.ceil(b.hp)+'/400':'撃破'}</span>`).join('<br>')}<br>`+(stormT>0?'ストーム縮小まで '+Math.ceil(stormT)+'s':'ストーム縮小中')+(inStorm(player)?'<br><span style="color:#c6f">⚠ ストーム内!</span>':'');
+  $('info').innerHTML=`生存者: ${bots.filter(b=>b.alive).length+(player.alive?1:0)+Object.values(remotes).filter(r=>r.alive).length}<br>キル: ${player.kills}<br>${bots.filter(b=>b.boss).map(b=>`<span style="color:#f77">${b.name}: ${b.alive?Math.ceil(b.hp)+'/400':'撃破'}</span>`).join('<br>')}<br>`+(stormT>0?'ストーム縮小まで '+Math.ceil(stormT)+'s':'ストーム縮小中')+(inStorm(player)?'<br><span style="color:#c6f">⚠ ストーム内!</span>':'');
   $('mat').innerHTML='🪵 木材: '+player.wood+'<br>💚 回復[4]: '+player.med+'<br>⚡ ブースト[5]: '+player.boost+(player.boostT>0?' ('+Math.ceil(player.boostT)+'s)':'');
   $('slots').innerHTML=[0,1,2].map(i=>{const k=player.slots[i];return `<div style="display:inline-block;width:170px;height:50px;margin:0 4px;border:3px solid ${i===player.cur?'#ff0':'#fff8'};background:#0008;line-height:50px;font-size:13px;white-space:nowrap">${i+1}: ${k?WEAPONS[k].name:'-'}</div>`}).join('');
   $('hint').textContent=player.onBus?'Spaceでバスから降りる':player.air?'滑空中 (Shiftで急降下)':(player.slots.some(s=>s)?'':'武器を探して拾おう');
@@ -736,21 +753,30 @@ function remoteOf(id){
 }
 function netHandle(m){
   if(m.f===online.id)return;
+  if(m.t==='full'){online.status='満員(デュオは2人まで)';return}
   if(m.t==='h'){remoteOf(m.f);return}
   if(m.t==='start'){if(phase==='lobby'&&!online.host)startBattle();return}
   const r=remoteOf(m.f);
   if(m.t==='s'&&r){
     r.tp.set(m.x,m.y,m.z);if(r.first){r.pos.copy(r.tp);r.first=false}
-    r.yaw=m.yaw;r.hp=m.hp;r.alive=m.al;r.onBus=!!m.bus;r.seen=performance.now();
+    r.yaw=m.yaw;r.pitch=m.pit;r.hp=m.hp;r.alive=m.al;r.onBus=!!m.bus;r.seen=performance.now();
   }
+  else if(m.t==='bs'&&!online.host){
+    m.b.forEach((a,i)=>{const b=bots[i];if(!b)return;b.alive=!!a[0];b.onBus=!!a[1];if(!b.tp){b.tp=new THREE.Vector3();b.pos.set(a[2],a[3],a[4])}b.tp.set(a[2],a[3],a[4]);b.yaw=a[5];b.hp=a[6]});
+  }
+  else if(m.t==='bh'&&online.host){const b=bots[m.i];if(b&&b.alive)damage(b,m.d,r||null)}
+  else if(m.t==='kill'){if(m.to===online.id){player.kills++;feed(m.b?`${m.b}撃破! (${player.kills})`:`キル! (${player.kills})`)}}
+  else if(m.t==='win'){if(!over)end(true)}
+  else if(m.t==='di')spawnItem(m.ty,m.x,m.y,m.z,m.id);
+  else if(m.t==='wd')spawnWood(m.x,m.y,m.z);
   else if(m.t==='sh')addTracer(new THREE.Vector3(...m.a),new THREE.Vector3(...m.b));
   else if(m.t==='oh'){const o=obs.find(o=>o.id===m.id);if(o)hurtObs(o,m.d)}
   else if(m.t==='b')buildAt(m.ty,new THREE.Vector3(m.x,m.y,m.z),m.yw,m.id);
   else if(m.t==='pk'){const i=pickups.findIndex(p=>p.id===m.id);if(i>=0){scene.remove(pickups[i].mesh);pickups.splice(i,1)}}
   else if(m.t==='ik'){const i=items.findIndex(p=>p.id===m.id);if(i>=0){scene.remove(items[i].mesh);items.splice(i,1)}}
   else if(m.t==='dp')spawnPickup(m.k,m.x,m.y,m.z,m.id);
-  else if(m.t==='hit'){if(m.to===online.id&&player.alive&&!player.onBus&&!over)damage(player,m.d,r||null)}
-  else if(m.t==='dead'&&r){r.alive=false;if(m.by===online.id&&!over){player.kills++;feed(`キル! (${player.kills})`)}}
+  else if(m.t==='hit'){if(m.to===online.id&&player.alive&&!player.onBus&&!over)damage(player,m.d,null)}
+  else if(m.t==='dead'&&r){r.alive=false}
 }
 function onNetData(m,from){
   if(online.host)online.conns.forEach(c=>{if(c!==from&&c.open)c.send(m)});
@@ -762,7 +788,9 @@ function initNet(){
   const tryHost=()=>{
     const p=new P(hostId);
     p.on('open',()=>{online.host=true;online.status='ホスト'});
-    p.on('connection',c=>{online.conns.push(c);c.on('data',m=>onNetData(m,c));c.on('close',()=>{online.conns=online.conns.filter(x=>x!==c)})});
+    p.on('connection',c=>{
+      if(online.conns.length>=1){c.on('open',()=>{c.send({t:'full',f:online.id});setTimeout(()=>c.close(),300)});return}
+      online.conns.push(c);c.on('data',m=>onNetData(m,c));c.on('close',()=>{online.conns=online.conns.filter(x=>x!==c)})});
     p.on('error',e=>{
       if(e.type==='unavailable-id'){p.destroy();joinGuest()}
       else online.status='通信エラー: '+e.type;
@@ -783,6 +811,7 @@ function initNet(){
 if(online.on){
   const sc=document.createElement('script');sc.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';sc.onload=initNet;sc.onerror=()=>{online.status='通信ライブラリの読み込み失敗'};document.head.appendChild(sc);
   setInterval(()=>{if(phase==='lobby')netSend({t:'h'})},1000);
-  setInterval(()=>{if(phase!=='battle')return;netSend({t:'s',x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,hp:player.hp,al:player.alive,bus:player.onBus?1:0})},70);
+  setInterval(()=>{if(phase!=='battle')return;netSend({t:'s',x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,pit:player.pitch,hp:player.hp,al:player.alive,bus:player.onBus?1:0})},70);
+  setInterval(()=>{if(phase==='battle'&&online.host&&online.conns.length)netSend({t:'bs',b:bots.map(b=>[b.alive?1:0,b.onBus?1:0,+b.pos.x.toFixed(2),+b.pos.y.toFixed(2),+b.pos.z.toFixed(2),+b.yaw.toFixed(2),Math.round(b.hp)])})},100);
 }
 loop();</script></body></html>
