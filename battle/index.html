@@ -420,6 +420,15 @@ function build(type){
   buildAt(type,player.pos,player.yaw,id);
   if(online.on)netSend({t:'b',ty:type,x:player.pos.x,y:player.pos.y,z:player.pos.z,yw:player.yaw,id});
 }
+let botBN=0;
+function botBuilds(b,dt,tgt,dist){
+  if(b.wood===undefined)b.wood=300;b.wood=Math.min(300,b.wood+4*dt);b.bt=(b.bt||0)-dt;
+  if(b.bt>0||dist>45||obs.length>1600||(dist<4&&!b.boss))return;
+  const high=tgt.pos.y-b.pos.y>2;const type=high&&b.wood>=20?'stairs':'wall';
+  b.wood-=type==='stairs'?20:10;b.bt=high?1.2:R(1.2,2.8);
+  const id='k'+(botBN++);buildAt(type,b.pos,b.yaw,id);
+  if(online.on)netSend({t:'b',ty:type,x:b.pos.x,y:b.pos.y,z:b.pos.z,yw:b.yaw,id});
+}
 function buildAt(type,pos,yaw,id){
   const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
   const p=pos.clone().addScaledVector(f,3.5);
@@ -719,6 +728,7 @@ function loop(){
       const far=b.boss?16:b.wk&&b.wk.startsWith('sniper')?40:b.wk&&b.wk.startsWith('shotgun')?8:18,near=b.boss?7:b.wk&&b.wk.startsWith('sniper')?25:b.wk&&b.wk.startsWith('shotgun')?4:10;
       if(dist>far)mv.copy(toP).setY(0).normalize();else if(dist<near)mv.copy(toP).setY(0).normalize().multiplyScalar(-1);
       b.cool-=dt;
+      botBuilds(b,dt,tgt,dist);
       if(b.cool<=0){b.cool=bw.cool*(b.boss?R(1.2,1.8):R(1.5,2.5))/(rankOn?1.2:1);
         for(let i=0;i<bw.pellets;i++){
           const o=b.pos.clone();o.y+=b.boss?2.3:1.5;const tp=tgt.pos.clone();tp.y+=1.1;
