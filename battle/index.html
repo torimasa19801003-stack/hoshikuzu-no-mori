@@ -89,16 +89,7 @@ function house(cx,cz,w,d,h,c){
   addBox(w,h,t,cx,h/2,cz-d/2,c,mp);addBox(w/2-2,h,t,cx-w/4-1,h/2,cz+d/2,c,mp);addBox(w/2-2,h,t,cx+w/4+1,h/2,cz+d/2,c,mp);
   addBox(4,h-3.5,t,cx,3.5+(h-3.5)/2,cz+d/2,c,mp);
   addBox(t,h,d,cx-w/2,h/2,cz,c,mp);addBox(t,h,d,cx+w/2,h/2,cz,c,mp);
-  addBox(w+1,.5,d+1,cx,h+.25,cz,0xffffff,{map:TEX.roof,tile:5});
-  {const fb=new THREE.Mesh(new THREE.BoxGeometry(w+.6,.4,.3),new THREE.MeshLambertMaterial({color:0x8a8a8a}));fb.position.set(cx,.2,cz+d/2+.45);scene.add(fb)} // porch step
-  for(let y=3;y<h-1.5;y+=4){
-    for(const k of[-1,1]){
-      win(cx+k*w/4,y,cz-d/2-.33,Math.PI);win(cx+k*w/4,y,cz+d/2+.33,0);
-      win(cx-w/2-.33,y,cz+k*d/4,-Math.PI/2);win(cx+w/2+.33,y,cz+k*d/4,Math.PI/2);
-    }
-  }
-  const dr=new THREE.Mesh(new THREE.BoxGeometry(.15,3.5,.15),doorMat); // door frame post
-  dr.position.set(cx-2,1.75,cz+d/2+.3);scene.add(dr);const dr2=dr.clone();dr2.position.x=cx+2;scene.add(dr2);
+  addBox(w+1,.5,d+1,cx,h+.25,cz,0x888888);
 }
 for(let i=0;i<30;i++){
   const cx=R(-290,290),cz=R(-290,290);if(TOWNS.some(t=>Math.hypot(cx-t[0],cz-t[1])<85))continue;
@@ -106,11 +97,8 @@ for(let i=0;i<30;i++){
 }
 // towns
 function makeTown(ox,oz,type,name){
-  const rm=new THREE.MeshLambertMaterial({map:TEX.asphalt});
-  const addRoad=(g,x,z)=>{scaleUV(g,(g.parameters.width||130)/6,(g.parameters.height||130)/6);const r=new THREE.Mesh(g,rm);r.rotation.x=-Math.PI/2;r.position.set(x,.03,z);r.receiveShadow=true;scene.add(r);
-    const lm=new THREE.MeshBasicMaterial({color:0xe8d44a});
-    if(g.parameters.radius){for(let i=0;i<24;i++){const a=i/24*Math.PI*2;const m=new THREE.Mesh(new THREE.PlaneGeometry(.25,2),lm);m.rotation.x=-Math.PI/2;m.rotateOnWorldAxis(new THREE.Vector3(0,1,0),-a);m.position.set(x+Math.cos(a)*54,.05,z+Math.sin(a)*54);scene.add(m)}}
-    else{const horiz=g.parameters.width>g.parameters.height;for(let i=-6;i<=6;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(horiz?2:.25,horiz?.25:2),lm);m.rotation.x=-Math.PI/2;m.position.set(horiz?x+i*9.5:x,.05,horiz?z:z+i*9.5);scene.add(m)}}};
+  const rm=new THREE.MeshLambertMaterial({color:0x555555});
+  const addRoad=(g,x,z)=>{const r=new THREE.Mesh(g,rm);r.rotation.x=-Math.PI/2;r.position.set(x,.03,z);r.receiveShadow=true;scene.add(r)};
   const col=()=>new THREE.Color().setHSL(R(0,1),.3,.65);
   if(type===0){
     addRoad(new THREE.CircleGeometry(65,40),ox,oz);
@@ -162,18 +150,12 @@ function makeChar(color){
   const col=new THREE.Color(color),dk=col.clone().multiplyScalar(.55);
   const skin=[0xf1c9a5,0xd9a47c,0xb67f55,0x8a5a3a][(Math.random()*4)|0];
   const add=(w,h,d,x,y,z,c,rx=0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);m.rotation.x=rx;m.castShadow=true;g.add(m);return m};
-  add(.3,.75,.34,-.19,.5,0,0x2f3a55);add(.3,.75,.34,.19,.5,0,0x2f3a55);          // legs
-  add(.34,.16,.46,-.19,.08,-.04,0x1c1c1c);add(.34,.16,.46,.19,.08,-.04,0x1c1c1c);  // boots
-  add(.34,.2,.38,-.19,.9,0,0x2a3350);add(.34,.2,.38,.19,.9,0,0x2a3350);          // hips
-  add(.74,.78,.42,0,1.28,0,col);                                                  // jacket
-  add(.2,.62,.22,-.5,1.28,-.12,col.clone().multiplyScalar(.85),-.9);              // left arm
-  add(.2,.62,.22,.5,1.28,-.2,col.clone().multiplyScalar(.85),-1.25);              // right arm
-  add(.2,.2,.2,-.5,1.62,-.38,skin);add(.2,.2,.2,.5,1.5,-.5,skin);   // hands
-  add(.16,.14,.16,0,1.72,0,skin);                                                 // neck
-  add(.44,.48,.46,0,1.98,0,skin);                                                 // head
-  add(.5,.22,.52,0,2.2,0,dk);add(.52,.07,.2,0,2.12,-.3,dk);                      // helmet + visor
-  const gun=add(.1,.12,.7,.45,1.5,-.55,0x222222);gun.rotation.x=0;
-  add(.04,.04,.35,.45,1.52,-1.0,0x444444);
+  add(.7,1.1,.4,0,.55,0,0x2f3a55);                 // legs
+  add(.8,.9,.45,0,1.3,0,col);                      // body
+  add(.2,.7,.2,-.5,1.3,-.1,dk,-.9);add(.2,.7,.2,.5,1.3,-.2,dk,-1.25); // arms
+  add(.44,.48,.46,0,1.98,0,skin);                  // head
+  add(.5,.22,.52,0,2.2,0,dk);                      // cap
+  add(.1,.12,.7,.45,1.5,-.55,0x222222);
   g.children.forEach(m=>m.castShadow=true);
   scene.add(g);return g;
 }
