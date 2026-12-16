@@ -573,7 +573,8 @@ function damage(e,d,by){
   }
 }
 let feedT=0;function feed(s){$('feed').textContent=s;feedT=2.5}
-function dropWeapon(k,x,y,z){const id=online.on?'d'+online.id+(dropN++):undefined;spawnPickup(k,x,y,z,id);if(online.on)netSend({t:'dp',k,x,y,z,id})}
+function jackBanner(){const d=document.createElement('div');d.textContent='壊れたアサルトライフル出現、、、、';d.style.cssText='position:fixed;top:30%;left:0;right:0;text-align:center;font:bold 44px sans-serif;color:#4f6;text-shadow:0 0 18px #0f4,0 0 40px #0a3;z-index:50;pointer-events:none;transition:opacity 1.5s';document.body.appendChild(d);feed('🟢 壊れたアサルトライフル出現、、、、');setTimeout(()=>d.style.opacity=0,3500);setTimeout(()=>d.remove(),5200)}
+function dropWeapon(k,x,y,z){if(k==='assaultJ')jackBanner();const id=online.on?'d'+online.id+(dropN++):undefined;spawnPickup(k,x,y,z,id);if(online.on)netSend({t:'dp',k,x,y,z,id})}
 function dropItem(t,x,y,z){const id=online.on?'e'+online.id+(dropN++):undefined;spawnItem(t,x,y,z,id);if(online.on)netSend({t:'di',ty:t,x,y,z,id})}
 function dropWood(x,y,z){spawnWood(x,y,z);if(online.on)netSend({t:'wd',x,y,z})}
 function checkWin(){
@@ -683,7 +684,7 @@ function loop(){
   // jackpot drop
   for(const q of pickups)if(q.k==='assaultJ'){const g=topAt(q.mesh.position.x,q.mesh.position.z,99)+.8;if(q.mesh.position.y>g)q.mesh.position.y=Math.max(g,q.mesh.position.y-14*dt)}
   if(!jackDone&&phase==='battle'&&!over&&!(online.on&&!online.host)&&bots.filter(b=>b.alive).length+(player.alive?1:0)+Object.values(remotes).filter(r=>r.alive).length<=25){
-    jackDone=true;if(Math.random()<.02){const a=R(0,6.28),d=Math.sqrt(rng())*stormR*.8;dropWeapon('assaultJ',stormC.x+Math.cos(a)*d,70,stormC.y+Math.sin(a)*d);feed('🟢 ジャックポットARが落ちてきた!')}}
+    jackDone=true;if(Math.random()<.02){const a=R(0,6.28),d=Math.sqrt(rng())*stormR*.8;dropWeapon('assaultJ',stormC.x+Math.cos(a)*d,70,stormC.y+Math.sin(a)*d);}}
   const HOLD=player.alive&&player.slots.includes('assaultJ')?player:Object.values(remotes).find(r=>r.alive&&r.j)||null;
   // bots
   if(!over)for(const b of bots){
@@ -853,7 +854,7 @@ function netHandle(m){
   else if(m.t==='b')buildAt(m.ty,new THREE.Vector3(m.x,m.y,m.z),m.yw,m.id);
   else if(m.t==='pk'){const i=pickups.findIndex(p=>p.id===m.id);if(i>=0){scene.remove(pickups[i].mesh);pickups.splice(i,1)}}
   else if(m.t==='ik'){const i=items.findIndex(p=>p.id===m.id);if(i>=0){scene.remove(items[i].mesh);items.splice(i,1)}}
-  else if(m.t==='dp')spawnPickup(m.k,m.x,m.y,m.z,m.id);
+  else if(m.t==='dp'){if(m.k==='assaultJ')jackBanner();spawnPickup(m.k,m.x,m.y,m.z,m.id);}
   else if(m.t==='hit'){if(m.to===online.id&&player.alive&&!player.onBus&&!over)damage(player,m.d,null)}
   else if(m.t==='dead'&&r){r.alive=false}
 }
