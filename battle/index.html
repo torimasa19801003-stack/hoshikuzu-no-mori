@@ -374,7 +374,9 @@ const tierOf=p=>{let r=TIERS[0];for(const t of TIERS)if(p>=t[1])r=t;return r};
 const rankText=p=>{const r=tierOf(p),i=TIERS.indexOf(r),n=TIERS[i+1];return `${r[0]} ${p}pt${n?` (次: ${n[0]}まであと${n[1]-p})`:''}`};
 const rankPad=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,.15,32),new THREE.MeshBasicMaterial({color:0x663399}));rankPad.position.set(0,.08,4);lobbyScene.add(rankPad);
 lobbyLabel('RANK ON/OFF',0,3,4,5,'#fc8');
-let onRankPad=false;
+let onRankPad=false,zeroB=false,onZbPad=false;
+const zbPad=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,.15,32),new THREE.MeshBasicMaterial({color:0x445566}));zbPad.position.set(-10,.08,4);lobbyScene.add(zbPad);
+lobbyLabel('ゼロビルド ON/OFF',-10,3,4,5,'#9cf');
 const netPad=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,.15,32),new THREE.MeshBasicMaterial({color:0x22ccff}));netPad.position.set(10,.08,4);lobbyScene.add(netPad);
 lobbyLabel(ROOM?'オフラインに戻る':'デュオ部屋を作る',10,3,4,6,'#8ef');
 const netPads=[{n:2,x:10,z:4,m:netPad},{n:3,x:14,z:-3},{n:4,x:9,z:10}];
@@ -398,6 +400,7 @@ function lobbyUpdate(dt){
     optPads.forEach((p,i)=>{if(Math.hypot(lp.x-p.x,lp.z-p.z)<2.2)botOpt=i});
     const onR=Math.hypot(lp.x-rankPad.position.x,lp.z-rankPad.position.z)<2.2;
     if(onR&&!onRankPad)rankOn=!rankOn;onRankPad=onR;
+    const onZ=Math.hypot(lp.x-zbPad.position.x,lp.z-zbPad.position.z)<2.2;if(onZ&&!onZbPad&&!(online.on&&!online.host))zeroB=!zeroB;onZbPad=onZ;
     const np=netPads.find(q=>Math.hypot(lp.x-q.x,lp.z-q.z)<2.2);if(np){netHold+=dt;if(netHold>1){
       if(ROOM)location.hash='';else{const code=Math.random().toString(36).slice(2,8);const hs='room='+code+(np.n>2?'&m='+np.n:'');location.hash=hs;try{sessionStorage.setItem('mbr_host',code)}catch(e){}try{navigator.clipboard.writeText(location.href.split('#')[0]+'#'+hs)}catch(e){}}
       location.reload();return}}else netHold=0;
@@ -405,18 +408,19 @@ function lobbyUpdate(dt){
     if(keys.Enter)startHold=2;
     if(startHold>=1.5){
       if(online.on&&!online.host){startHold=0}
-      else{if(online.on)netSend({t:'start'});startBattle();return}
+      else{if(online.on)netSend({t:'start',zb:zeroB?1:0});startBattle();return}
     }
   }
   optPads.forEach((p,i)=>p.m.material.color.setHex(i===botOpt?0xffee33:0x886622));
   startPad.scale.setScalar(1+Math.sin(t*4)*.04);
-  rankPad.material.color.setHex(rankOn?0xff3355:0x663399);
-  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🏆 ${rankText(rankPts)}<br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
+  rankPad.material.color.setHex(rankOn?0xff3355:0x663399);zbPad.material.color.setHex(zeroB?0x33aaff:0x445566);
+  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🧱 ゼロビルド: ${zeroB?'ON (建築禁止)':'OFF'}<br>🏆 ${rankText(rankPts)}<br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
   cam.position.set(lp.x,1.7,lp.z);cam.rotation.set(-player.pitch,player.yaw,0,'YXZ');cam.updateMatrixWorld();
   ren.render(lobbyScene,cam);
 }
 let buildN=0,dropN=0,jackDone=false;
 function build(type){
+  if(zeroB){feed('ゼロビルド: 建築禁止');return}
   if(player.wood<10)return;
   if(type==='stairs'&&player.wood<20)return;
   player.wood-=type==='stairs'?20:10;
@@ -426,7 +430,7 @@ function build(type){
 }
 let botBN=0;
 function botBuilds(b,dt,tgt,dist){
-  if(b.boss)return;
+  if(b.boss||zeroB)return;
   if(b.wood===undefined)b.wood=300;b.wood=Math.min(300,b.wood+4*dt);b.bt=(b.bt||0)-dt;
   if(b.bt>0||dist>45||obs.length>700||(dist<4&&!b.boss))return;
   const high=tgt.pos.y-b.pos.y>2;const type=high&&b.wood>=20?'stairs':'wall';
@@ -834,7 +838,7 @@ function netHandle(m){
   if(m.f===online.id)return;
   if(m.t==='full'){online.status='満員('+MODEN+'は'+MODE+'人まで)';return}
   if(m.t==='h'){remoteOf(m.f);return}
-  if(m.t==='start'){if(phase==='lobby'&&!online.host)startBattle();return}
+  if(m.t==='start'){if(phase==='lobby'&&!online.host){zeroB=!!m.zb;startBattle()}return}
   const r=remoteOf(m.f);
   if(m.t==='s'&&r){
     r.tp.set(m.x,m.y,m.z);if(r.first){r.pos.copy(r.tp);r.first=false}
