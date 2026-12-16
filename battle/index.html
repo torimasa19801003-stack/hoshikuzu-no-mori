@@ -188,7 +188,6 @@ const WEAPONS={
   assaultX:{name:'鉄腕ガルドのアサルトライフル',slot:0,color:0xffd700,dmg:48,head:1.5,cool:.09,pellets:1,spread:.01,auto:true,len:.85,special:true,mag:40,reload:1.5},
   shotgunX:{name:'紅蓮ミスティのショットガン',slot:1,color:0xff2d95,dmg:90,head:1.5,cool:.7,pellets:1,spread:.004,auto:false,len:.7,special:true,mag:6,reload:2},
   rocket:{name:'ロケットランチャー',slot:2,color:0xff6a00,dmg:130,head:1,cool:1.8,pellets:1,spread:0,auto:false,len:1.0,rocket:true,special:true,mag:1,reload:3},
-  shotgunF:{name:'フレンジーオートショットガン',slot:1,color:0xffd000,dmg:100,head:1.5,cool:.14,pellets:1,spread:.004,auto:true,len:.7,special:true,noBot:true,hidden:true,mag:12,reload:2.2},
   assaultJ:{name:'ジャックポットAR',slot:0,color:0x33ff66,dmg:100,head:2,cool:.3,pellets:1,spread:.008,auto:true,len:.85,special:true,noBot:true,mag:20,reload:2,drain:75},
   sniperX:{name:'氷晶スノウの特別スナイパー',slot:2,color:0x33e0ff,dmg:150,head:999,cool:.9,pellets:1,spread:0,auto:false,len:1.0,special:true,mag:5,reload:2}
 };
@@ -281,15 +280,9 @@ function spawnPickup(k,x,y,z,id){
   const w=WEAPONS[k];
   const m=makeGun(k);m.scale.setScalar(1.4);
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,6,6),new THREE.MeshBasicMaterial({color:w.color,transparent:true,opacity:.4}));
-  beam.position.y=3/1.4;if(!w.hidden)m.add(beam);
+  beam.position.y=3/1.4;m.add(beam);
   if(w.special)m.scale.setScalar(2.2);
   m.position.set(x,y,z);scene.add(m);pickups.push({k,mesh:m,id});
-}
-let HOLE=null;{
-  let hx=0,hz=0;
-  for(let n=0;n<60;n++){hx=R(-240,240);hz=R(-240,240);if(Math.hypot(hx,hz)>60&&!obs.some(o=>{const b=bounds(o);return Math.abs(hx-b.x)<o.hw+4&&Math.abs(hz-b.z)<o.hd+4}))break}
-  HOLE={x:hx,z:hz,r:0,d:0};
-  spawnPickup('shotgunF',hx,-HOLE.d+.8,hz);
 }
 for(let i=0;i<120;i++){
   const k=wkeys[i%3];
@@ -326,7 +319,7 @@ function dropPlayer(){player.onBus=false;player.air=true;player.vel.set(0,0,0)}
 // input
 const keys={};let locked=false,fire=false,ads=false,fireBuf=0;
 addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.ctrlKey&&e.code==='KeyI'){e.preventDefault();if(phase==='battle'&&HOLE&&!player.onBus)feed('秘密の穴: x='+Math.round(HOLE.x)+' z='+Math.round(HOLE.z)+' / あなた x='+Math.round(player.pos.x)+' z='+Math.round(player.pos.z)+' / 距離'+Math.round(Math.hypot(HOLE.x-player.pos.x,HOLE.z-player.pos.z))+'m');return}if(e.ctrlKey&&e.code==='KeyK'){e.preventDefault();if(phase==='battle'&&!over&&!jackDone&&!(online.on&&!online.host)){jackDone=true;const a=R(0,6.28),d=Math.sqrt(rng())*stormR*.8;dropWeapon('assaultJ',stormC.x+Math.cos(a)*d,70,stormC.y+Math.sin(a)*d)}return}if((over&&(e.code==='KeyR'||e.code==='Enter'))||(e.code==='Enter'&&phase==='battle'&&!player.alive&&!player.onBus)){if(ROOM)location.hash='';location.reload()}if(phase==='lobby'&&e.code==='KeyZ')zeroB=!zeroB;if(phase==='lobby'&&e.code==='KeyP')privM=!privM;if(!locked)return;
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.ctrlKey&&e.code==='KeyK'){e.preventDefault();if(phase==='battle'&&!over&&!jackDone&&!(online.on&&!online.host)){jackDone=true;const a=R(0,6.28),d=Math.sqrt(rng())*stormR*.8;dropWeapon('assaultJ',stormC.x+Math.cos(a)*d,70,stormC.y+Math.sin(a)*d)}return}if((over&&(e.code==='KeyR'||e.code==='Enter'))||(e.code==='Enter'&&phase==='battle'&&!player.alive&&!player.onBus)){if(ROOM)location.hash='';location.reload()}if(phase==='lobby'&&e.code==='KeyZ')zeroB=!zeroB;if(phase==='lobby'&&e.code==='KeyP')privM=!privM;if(!locked)return;
   if(e.code==='Digit1')selectSlot(0);if(e.code==='Digit2')selectSlot(1);if(e.code==='Digit3')selectSlot(2);
   if(e.code==='KeyF'){fire=true;fireBuf=.4}if(e.code==='KeyG')startReload();if(e.code==='Digit4'&&!player.onBus)useMed();if(e.code==='Digit5'&&!player.onBus)useBoost();
   if(player.onBus||player.air)return;
@@ -470,7 +463,7 @@ function buildAt(type,pos,yaw,id){
 // collision helpers
 const RAD=.45;
 function topAt(x,z,y){ // highest walkable surface under (x,z) not above y+.6
-  let best=HOLE&&Math.hypot(x-HOLE.x,z-HOLE.z)<HOLE.r?-HOLE.d:0;
+  let best=0;
   for(const o of obs){
     const p=o.tree?null:o.mesh.position,bx=p?p.x:o.cx,bz=p?p.z:o.cz;
     if(Math.abs(x-bx)>=o.hw||Math.abs(z-bz)>=o.hd)continue;
