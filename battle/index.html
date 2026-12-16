@@ -425,6 +425,7 @@ function build(type){
 }
 let botBN=0;
 function botBuilds(b,dt,tgt,dist){
+  if(b.boss)return;
   if(b.wood===undefined)b.wood=300;b.wood=Math.min(300,b.wood+4*dt);b.bt=(b.bt||0)-dt;
   if(b.bt>0||dist>45||obs.length>700||(dist<4&&!b.boss))return;
   const high=tgt.pos.y-b.pos.y>2;const type=high&&b.wood>=20?'stairs':'wall';
