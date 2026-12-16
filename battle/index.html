@@ -19,7 +19,7 @@ html,body{margin:0;overflow:hidden;background:#000;font-family:sans-serif;color:
 <div id="msg"><h1>MINI BATTLE ROYALE</h1>
 <div>クリックで開始<br>WASD:移動 / Shift:ダッシュ / Space:ジャンプ(バスでは降下) / マウス:視点 / 左クリック:撃つ / 1,2,3:武器切替<br>
 落ちている武器(アサルト・ショットガン・スナイパー)を拾おう / 右クリック:照準 / C:しゃがみ / Shift+C:スライディング / 水色のパッド:ジャンプパッド
-Q:壁 E:階段 R:床 G:リロード (木材を消費。木を撃つと木材が手に入る)<br>最後の1人まで生き残れ!ストームに注意</div></div>
+Q:壁 E:階段 R:床 F:撃つ / G:リロード (木材を消費。木を撃つと木材が手に入る)<br>最後の1人まで生き残れ!ストームに注意</div></div>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -320,11 +320,11 @@ const keys={};let locked=false,fire=false,ads=false,fireBuf=0;
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{keys[e.code]=true;if((over&&(e.code==='KeyR'||e.code==='Enter'))||(e.code==='Enter'&&phase==='battle'&&!player.alive&&!player.onBus))location.reload();if(!locked)return;
   if(e.code==='Digit1')selectSlot(0);if(e.code==='Digit2')selectSlot(1);if(e.code==='Digit3')selectSlot(2);
-  if(e.code==='KeyG')startReload();if(e.code==='Digit4'&&!player.onBus)useMed();if(e.code==='Digit5'&&!player.onBus)useBoost();
+  if(e.code==='KeyF'){fire=true;fireBuf=.4}if(e.code==='KeyG')startReload();if(e.code==='Digit4'&&!player.onBus)useMed();if(e.code==='Digit5'&&!player.onBus)useBoost();
   if(player.onBus||player.air)return;
   if(e.code==='KeyQ')build('wall');if(e.code==='KeyE')build('stairs');if(e.code==='KeyR')build('floor');
   if(e.code==='KeyC'&&keys.ShiftLeft&&player.ground&&player.slide<=0&&(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD))player.slide=.8;});
-addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyF')fire=false});
 addEventListener('mousedown',e=>{if(over)return;if(!locked){ren.domElement.requestPointerLock();return}if(e.button===0){fire=true;fireBuf=.4}if(e.button===2)ads=true});
 addEventListener('mouseup',e=>{if(e.button===0)fire=false;if(e.button===2)ads=false});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===ren.domElement;msg.style.display=over?'flex':locked?'none':'flex'});
