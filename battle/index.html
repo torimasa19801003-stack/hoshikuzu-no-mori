@@ -683,7 +683,7 @@ function loop(){
   // jackpot drop
   for(const q of pickups)if(q.k==='assaultJ'){const g=topAt(q.mesh.position.x,q.mesh.position.z,99)+.8;if(q.mesh.position.y>g)q.mesh.position.y=Math.max(g,q.mesh.position.y-14*dt)}
   if(!jackDone&&phase==='battle'&&!over&&!(online.on&&!online.host)&&bots.filter(b=>b.alive).length+(player.alive?1:0)+Object.values(remotes).filter(r=>r.alive).length<=25){
-    jackDone=true;const a=R(0,6.28),d=Math.sqrt(rng())*stormR*.8;dropWeapon('assaultJ',stormC.x+Math.cos(a)*d,70,stormC.y+Math.sin(a)*d);feed('🟢 ジャックポットARが落ちてきた!')}
+    jackDone=true;if(Math.random()<.02){const a=R(0,6.28),d=Math.sqrt(rng())*stormR*.8;dropWeapon('assaultJ',stormC.x+Math.cos(a)*d,70,stormC.y+Math.sin(a)*d);feed('🟢 ジャックポットARが落ちてきた!')}}
   const HOLD=player.alive&&player.slots.includes('assaultJ')?player:Object.values(remotes).find(r=>r.alive&&r.j)||null;
   // bots
   if(!over)for(const b of bots){
