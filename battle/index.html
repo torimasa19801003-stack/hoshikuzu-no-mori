@@ -274,7 +274,7 @@ for(let i=0;i<80;i++){
   const tt=i<60?TOWNS[Math.floor(i/15)]:null,lim=tt?55:300;
   spawnItem(i%2?'boost':'med',(tt?tt[0]:0)+R(-lim,lim),.8,(tt?tt[1]:0)+R(-lim,lim));
 }
-function useMed(){if(player.med>0&&player.hp<200){player.med--;player.hp=Math.min(200,player.hp+80);feed('回復! +80')}}
+function useMed(){if(player.med>0&&player.hp<(player.hpMax||200)){player.med--;player.hp=Math.min(player.hpMax||200,player.hp+80);feed('回復! +80')}}
 function useBoost(){if(player.boost>0&&player.boostT<=0){player.boost--;player.boostT=10;feed('ダッシュブースト! 10秒')}}
 function spawnPickup(k,x,y,z,id){
   const w=WEAPONS[k];
@@ -666,7 +666,7 @@ function loop(){
       if(p.mesh.position.distanceTo(new THREE.Vector3(player.pos.x,player.pos.y+.8,player.pos.z))<2.5||Math.hypot(p.mesh.position.x-player.pos.x,p.mesh.position.z-player.pos.z)<1.8&&Math.abs(player.pos.y-p.mesh.position.y)<3){
         const w=WEAPONS[p.k],held=player.slots[w.slot];
         if(held&&WEAPONS[held].special&&!w.special)continue;
-        if(w.drain){player.hp=Math.max(1,player.hp-w.drain);feed('ジャックポットAR入手! 体力-'+w.drain+' (全員に狙われる)')}
+        if(w.drain){player.hpMax=Math.max(25,(player.hpMax||200)-w.drain);player.hp=Math.min(player.hp,player.hpMax);feed('ジャックポットAR入手! 最大体力-'+w.drain+'(永続) 全員に狙われる')}
         player.slots[w.slot]=p.k;if(online.on)netSend({t:'pk',id:p.id});scene.remove(p.mesh);pickups.splice(i,1);
         if(!player.slots[player.cur]||player.cur===w.slot)selectSlot(w.slot);
       }
@@ -688,7 +688,7 @@ function loop(){
       }
     }
     if(!player.onBus&&inStorm(player))damage(player,5*dt*(1+t/120),null);
-    else if(player.hp<200)player.hp=Math.min(200,player.hp+1*dt);
+    else if(player.hp<(player.hpMax||200))player.hp=Math.min(player.hpMax||200,player.hp+1*dt);
   }
   // jackpot drop
   for(const q of pickups)if(q.k==='assaultJ'){const g=topAt(q.mesh.position.x,q.mesh.position.z,99)+.8;if(q.mesh.position.y>g)q.mesh.position.y=Math.max(g,q.mesh.position.y-14*dt)}
