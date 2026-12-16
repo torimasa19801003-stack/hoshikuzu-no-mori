@@ -188,6 +188,7 @@ const WEAPONS={
   assaultX:{name:'鉄腕ガルドのアサルトライフル',slot:0,color:0xffd700,dmg:48,head:1.5,cool:.09,pellets:1,spread:.01,auto:true,len:.85,special:true,mag:40,reload:1.5},
   shotgunX:{name:'紅蓮ミスティのショットガン',slot:1,color:0xff2d95,dmg:90,head:1.5,cool:.7,pellets:1,spread:.004,auto:false,len:.7,special:true,mag:6,reload:2},
   rocket:{name:'ロケットランチャー',slot:2,color:0xff6a00,dmg:130,head:1,cool:1.8,pellets:1,spread:0,auto:false,len:1.0,rocket:true,special:true,mag:1,reload:3},
+  assaultJ:{name:'ジャックポットAR',slot:0,color:0x33ff66,dmg:100,head:2,cool:.3,pellets:1,spread:.008,auto:true,len:.85,special:true,noBot:true,mag:20,reload:2,drain:75},
   sniperX:{name:'氷晶スノウの特別スナイパー',slot:2,color:0x33e0ff,dmg:150,head:999,cool:.9,pellets:1,spread:0,auto:false,len:1.0,special:true,mag:5,reload:2}
 };
 const pickups=[];
@@ -414,7 +415,7 @@ function lobbyUpdate(dt){
   cam.position.set(lp.x,1.7,lp.z);cam.rotation.set(-player.pitch,player.yaw,0,'YXZ');cam.updateMatrixWorld();
   ren.render(lobbyScene,cam);
 }
-let buildN=0,dropN=0;
+let buildN=0,dropN=0,jackDone=false;
 function build(type){
   if(player.wood<10)return;
   if(type==='stairs'&&player.wood<20)return;
@@ -655,6 +656,7 @@ function loop(){
       if(p.mesh.position.distanceTo(new THREE.Vector3(player.pos.x,player.pos.y+.8,player.pos.z))<2.5||Math.hypot(p.mesh.position.x-player.pos.x,p.mesh.position.z-player.pos.z)<1.8&&Math.abs(player.pos.y-p.mesh.position.y)<3){
         const w=WEAPONS[p.k],held=player.slots[w.slot];
         if(held&&WEAPONS[held].special&&!w.special)continue;
+        if(w.drain){player.hp=Math.max(1,player.hp-w.drain);feed('ジャックポットAR入手! 体力-'+w.drain+' (全員に狙われる)')}
         player.slots[w.slot]=p.k;if(online.on)netSend({t:'pk',id:p.id});scene.remove(p.mesh);pickups.splice(i,1);
         if(!player.slots[player.cur]||player.cur===w.slot)selectSlot(w.slot);
       }
@@ -678,6 +680,11 @@ function loop(){
     if(!player.onBus&&inStorm(player))damage(player,5*dt*(1+t/120),null);
     else if(player.hp<200)player.hp=Math.min(200,player.hp+1*dt);
   }
+  // jackpot drop
+  for(const q of pickups)if(q.k==='assaultJ'){const g=topAt(q.mesh.position.x,q.mesh.position.z,99)+.8;if(q.mesh.position.y>g)q.mesh.position.y=Math.max(g,q.mesh.position.y-14*dt)}
+  if(!jackDone&&phase==='battle'&&!over&&!(online.on&&!online.host)&&bots.filter(b=>b.alive).length+(player.alive?1:0)+Object.values(remotes).filter(r=>r.alive).length<=25){
+    jackDone=true;const a=R(0,6.28),d=Math.sqrt(rng())*stormR*.8;dropWeapon('assaultJ',stormC.x+Math.cos(a)*d,70,stormC.y+Math.sin(a)*d);feed('🟢 ジャックポットARが落ちてきた!')}
+  const HOLD=player.alive&&player.slots.includes('assaultJ')?player:Object.values(remotes).find(r=>r.alive&&r.j)||null;
   // bots
   if(!over)for(const b of bots){
     if(online.on&&!online.host){
@@ -706,6 +713,7 @@ function loop(){
       if(e===b||!e.alive||e.onBus)continue;
       const d=e.pos.distanceTo(b.pos);if(d<dist){dist=d;tgt=e}
     }
+    if(HOLD&&HOLD.alive&&!HOLD.onBus){tgt=HOLD;dist=HOLD.pos.distanceTo(b.pos)}
     let mv=new THREE.Vector3();
     b.wt-=dt;
     const bw=b.wk&&WEAPONS[b.wk];
@@ -732,7 +740,7 @@ function loop(){
     else if(!b.boss&&pk&&pd<120){
       mv.set(pk.mesh.position.x-b.pos.x,0,pk.mesh.position.z-b.pos.z).normalize();b.yaw=Math.atan2(-mv.x,-mv.z);
     }
-    else if(tgt&&dist<60&&bw){
+    else if(tgt&&(dist<60||(tgt===HOLD&&dist<130))&&bw){
       const toP=tgt.pos.clone().sub(b.pos);
       b.yaw=Math.atan2(-toP.x,-toP.z);
       const far=b.boss?16:b.wk&&b.wk.startsWith('sniper')?40:b.wk&&b.wk.startsWith('shotgun')?8:18,near=b.boss?7:b.wk&&b.wk.startsWith('sniper')?25:b.wk&&b.wk.startsWith('shotgun')?4:10;
@@ -796,7 +804,9 @@ function loop(){
   $('hpb').style.width=Math.max(0,player.hp/2)+'%';
   dmgT-=dt;if(dmgT<=0)$('dmg').style.opacity=0;
   const tmHud=Object.values(remotes).map(r=>{const pc=r.alive?Math.max(0,Math.min(100,r.hp/2)):0;return `<div style="margin:4px 0;color:#8ef">🤝 仲間 ${r.alive?Math.ceil(r.hp):'ダウン'}<div style="width:140px;height:8px;background:#333;border:1px solid #000"><div style="width:${pc}%;height:100%;background:${pc>50?'#4f4':pc>25?'#fd3':'#f44'}"></div></div></div>`}).join('');
-  $('info').innerHTML=tmHud+`生存者: ${bots.filter(b=>b.alive).length+(player.alive?1:0)+Object.values(remotes).filter(r=>r.alive).length}<br>キル: ${player.kills}<br>${bots.filter(b=>b.boss).map(b=>`<span style="color:#f77">${b.name}: ${b.alive?Math.ceil(b.hp)+'/400':'撃破'}</span>`).join('<br>')}<br>`+(stormT>0?'ストーム縮小まで '+Math.ceil(stormT)+'s':'ストーム縮小中')+(inStorm(player)?'<br><span style="color:#c6f">⚠ ストーム内!</span>':'');
+  let jh='';{let jt=null,tag='';const pj=pickups.find(q=>q.k==='assaultJ');if(pj){jt=pj.mesh.position;tag='落下中/地面'}else{const h=Object.values(remotes).find(r=>r.alive&&r.j);if(h){jt=h.pos;tag='保持者(仲間)'}else if(player.alive&&player.slots.includes('assaultJ'))tag='あなたが保持中'}
+    if(jt){const dx=jt.x-player.pos.x,dz=jt.z-player.pos.z;let rel=Math.atan2(-dx,-dz)-player.yaw;rel=Math.atan2(Math.sin(rel),Math.cos(rel));const ar=['↑','↖','←','↙','↓','↘','→','↗'][((Math.round(rel/(Math.PI/4))%8)+8)%8];jh=`<div style="color:#4f6">🟢 ジャックポットAR ${ar} ${Math.round(Math.hypot(dx,dz))}m (${tag})</div>`}else if(tag)jh=`<div style="color:#4f6">🟢 ${tag}</div>`}
+  $('info').innerHTML=jh+tmHud+`生存者: ${bots.filter(b=>b.alive).length+(player.alive?1:0)+Object.values(remotes).filter(r=>r.alive).length}<br>キル: ${player.kills}<br>${bots.filter(b=>b.boss).map(b=>`<span style="color:#f77">${b.name}: ${b.alive?Math.ceil(b.hp)+'/400':'撃破'}</span>`).join('<br>')}<br>`+(stormT>0?'ストーム縮小まで '+Math.ceil(stormT)+'s':'ストーム縮小中')+(inStorm(player)?'<br><span style="color:#c6f">⚠ ストーム内!</span>':'');
   $('mat').innerHTML='🪵 木材: '+player.wood+'<br>💚 回復[4]: '+player.med+'<br>⚡ ブースト[5]: '+player.boost+(player.boostT>0?' ('+Math.ceil(player.boostT)+'s)':'');
   $('slots').innerHTML=[0,1,2].map(i=>{const k=player.slots[i];return `<div style="display:inline-block;width:210px;height:50px;margin:0 4px;border:3px solid ${i===player.cur?'#ff0':'#fff8'};background:#0008;line-height:50px;font-size:13px;white-space:nowrap">${i+1}: ${k?WEAPONS[k].name+' <b>'+(player.rel>0&&player.relK===k?'リロード中':am(k)+'/'+WEAPONS[k].mag)+'</b>':'-'}</div>`}).join('');
   $('hint').textContent=player.onBus?'Spaceでバスから降りる':player.air?'滑空中 (Shiftで急降下)':(player.slots.some(s=>s)?'':'武器を探して拾おう');
@@ -827,7 +837,7 @@ function netHandle(m){
   const r=remoteOf(m.f);
   if(m.t==='s'&&r){
     r.tp.set(m.x,m.y,m.z);if(r.first){r.pos.copy(r.tp);r.first=false}
-    r.yaw=m.yaw;r.pitch=m.pit;r.hp=m.hp;r.alive=m.al;r.onBus=!!m.bus;r.seen=performance.now();
+    r.yaw=m.yaw;r.pitch=m.pit;r.hp=m.hp;r.alive=m.al;r.j=!!m.j;r.onBus=!!m.bus;r.seen=performance.now();
   }
   else if(m.t==='bs'&&!online.host){
     m.b.forEach((a,i)=>{const b=bots[i];if(!b)return;b.alive=!!a[0];b.onBus=!!a[1];if(!b.tp){b.tp=new THREE.Vector3();b.pos.set(a[2],a[3],a[4])}b.tp.set(a[2],a[3],a[4]);b.yaw=a[5];b.hp=a[6]});
@@ -887,7 +897,7 @@ function initNet(){
 if(online.on){
   const sc=document.createElement('script');sc.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';sc.onload=initNet;sc.onerror=()=>{online.status='通信ライブラリの読み込み失敗'};document.head.appendChild(sc);
   setInterval(()=>{if(phase==='lobby')netSend({t:'h'})},1000);
-  setInterval(()=>{if(phase!=='battle')return;netSend({t:'s',x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,pit:player.pitch,hp:player.hp,al:player.alive,bus:player.onBus?1:0})},70);
+  setInterval(()=>{if(phase!=='battle')return;netSend({t:'s',x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,pit:player.pitch,hp:player.hp,al:player.alive,bus:player.onBus?1:0,j:player.slots.includes('assaultJ')?1:0})},70);
   setInterval(()=>{if(phase==='battle'&&online.host&&online.conns.length)netSend({t:'bs',b:bots.map(b=>[b.alive?1:0,b.onBus?1:0,+b.pos.x.toFixed(2),+b.pos.y.toFixed(2),+b.pos.z.toFixed(2),+b.yaw.toFixed(2),Math.round(b.hp)])})},100);
 }
 loop();</script></body></html>
