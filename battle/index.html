@@ -285,7 +285,19 @@ function spawnPickup(k,x,y,z,id){
   if(w.special)m.scale.setScalar(2.2);
   m.position.set(x,y,z);scene.add(m);pickups.push({k,mesh:m,id});
 }
-spawnPickup('shotgunF',-296,.8,297);
+let HOLE=null;{
+  let hx=0,hz=0;
+  for(let n=0;n<60;n++){hx=R(-240,240);hz=R(-240,240);if(Math.hypot(hx,hz)>60&&!obs.some(o=>{const b=bounds(o);return Math.abs(hx-b.x)<o.hw+4&&Math.abs(hz-b.z)<o.hd+4}))break}
+  HOLE={x:hx,z:hz,r:2.5,d:3};
+  const sh=new THREE.Shape();sh.moveTo(-MAP,-MAP);sh.lineTo(MAP,-MAP);sh.lineTo(MAP,MAP);sh.lineTo(-MAP,MAP);sh.lineTo(-MAP,-MAP);
+  const hp=new THREE.Path();hp.absarc(hx,-hz,HOLE.r,0,Math.PI*2,true);sh.holes.push(hp);
+  ground.geometry=new THREE.ShapeGeometry(sh,24);
+  const rock=new THREE.MeshLambertMaterial({color:0x6b6560,side:THREE.BackSide});
+  const wall=new THREE.Mesh(new THREE.CylinderGeometry(HOLE.r,HOLE.r,HOLE.d,20,1,true),rock);wall.position.set(hx,-HOLE.d/2,hz);scene.add(wall);
+  const fl=new THREE.Mesh(new THREE.CircleGeometry(HOLE.r,20),new THREE.MeshLambertMaterial({color:0x4a4540}));fl.rotation.x=-Math.PI/2;fl.position.set(hx,-HOLE.d,hz);scene.add(fl);
+  const veil=new THREE.Mesh(new THREE.CircleGeometry(HOLE.r,20),new THREE.MeshBasicMaterial({color:0x4c8f3a,transparent:true,opacity:.3,depthWrite:false}));veil.rotation.x=-Math.PI/2;veil.position.set(hx,.03,hz);scene.add(veil);
+  spawnPickup('shotgunF',hx,-HOLE.d+.8,hz);
+}
 for(let i=0;i<120;i++){
   const k=wkeys[i%3];
   const tt=i<80?TOWNS[Math.floor(i/20)]:null,lim=tt?55:300;
@@ -465,7 +477,7 @@ function buildAt(type,pos,yaw,id){
 // collision helpers
 const RAD=.45;
 function topAt(x,z,y){ // highest walkable surface under (x,z) not above y+.6
-  let best=0;
+  let best=HOLE&&Math.hypot(x-HOLE.x,z-HOLE.z)<HOLE.r?-HOLE.d:0;
   for(const o of obs){
     const p=o.tree?null:o.mesh.position,bx=p?p.x:o.cx,bz=p?p.z:o.cz;
     if(Math.abs(x-bx)>=o.hw||Math.abs(z-bz)>=o.hd)continue;
