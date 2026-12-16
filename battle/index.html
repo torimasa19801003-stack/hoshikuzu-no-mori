@@ -426,7 +426,7 @@ function build(type){
 let botBN=0;
 function botBuilds(b,dt,tgt,dist){
   if(b.wood===undefined)b.wood=300;b.wood=Math.min(300,b.wood+4*dt);b.bt=(b.bt||0)-dt;
-  if(b.bt>0||dist>45||obs.length>1600||(dist<4&&!b.boss))return;
+  if(b.bt>0||dist>45||obs.length>700||(dist<4&&!b.boss))return;
   const high=tgt.pos.y-b.pos.y>2;const type=high&&b.wood>=20?'stairs':'wall';
   b.wood-=type==='stairs'?20:10;b.bt=high?1.2:R(1.2,2.8);
   const id='k'+(botBN++);buildAt(type,b.pos,b.yaw,id);
@@ -454,14 +454,18 @@ const RAD=.45;
 function topAt(x,z,y){ // highest walkable surface under (x,z) not above y+.6
   let best=0;
   for(const o of obs){
+    const p=o.tree?null:o.mesh.position,bx=p?p.x:o.cx,bz=p?p.z:o.cz;
+    if(Math.abs(x-bx)>=o.hw||Math.abs(z-bz)>=o.hd)continue;
     const b=bounds(o);
-    if(Math.abs(x-b.x)<o.hw&&Math.abs(z-b.z)<o.hd){
+    {
       const top=b.y+o.hh;if(top<=y+.6&&top>best)best=top;
     }
   }return best;
 }
 function pushOut(ent){
   for(const o of obs){
+    const p=o.tree?null:o.mesh.position,bx=p?p.x:o.cx,bz=p?p.z:o.cz;
+    if(Math.abs(ent.pos.x-bx)>o.hw+RAD||Math.abs(ent.pos.z-bz)>o.hd+RAD)continue;
     const b=bounds(o);
     if(ent.pos.y+1.8<=b.y-o.hh||ent.pos.y+.5>=b.y+o.hh)continue;
     const dx=ent.pos.x-b.x,dz=ent.pos.z-b.z;
@@ -481,7 +485,7 @@ function physics(e,dt,move,jump,speed){
 }
 
 // raycasting for bullets
-const ray=new THREE.Raycaster();
+const ray=new THREE.Raycaster(),rayV=new THREE.Vector3();
 const tracers=[];
 let dmgT=0,dmgSum=0,dmgHead=false;
 function showDmg(n,head){
@@ -494,7 +498,7 @@ function shoot(origin,dir,shooter,dmg,headMul=1.5){
   const targets=[];
   const ents=[player,...bots,...(shooter===player?[]:Object.values(remotes))].filter(e=>e.alive&&!e.onBus&&e!==shooter);
   let hitDist=400,hitEnt=null,hitObs=null;
-  for(const o of obs){const h=ray.intersectObject(o.mesh,true)[0];if(h&&h.distance<hitDist){hitDist=h.distance;hitObs=o;hitEnt=null}}
+  for(const o of obs){const q=bounds(o);if(ray.ray.distanceSqToPoint(rayV.set(q.x,q.y,q.z))>(Math.hypot(o.hw,o.hh,o.hd)+.6)**2)continue;const h=ray.intersectObject(o.mesh,true)[0];if(h&&h.distance<hitDist){hitDist=h.distance;hitObs=o;hitEnt=null}}
   for(const e of ents){
     const sc=e.boss?1.5:1;
     const c=e.pos.clone();c.y+=1.1*sc;
@@ -695,7 +699,7 @@ function loop(){
       if(b.pos.y<=g){b.pos.y=g;b.air=false;b.vel.set(0,0,0)}
       b.mesh.position.copy(b.pos);continue;
     }
-    if(inStorm(b)){damage(b,5*dt*(1+t/120),null);if(!b.alive)continue}
+    if(inStorm(b)){damage(b,7*dt*(1+t/120),null);if(!b.alive)continue}
     let tgt=null,dist=1e9;
     for(const e of [player,...bots,...Object.values(remotes)]){
       if(e===b||!e.alive||e.onBus)continue;
@@ -720,7 +724,7 @@ function loop(){
       if(tgt&&tgt.pos.distanceTo(b.home)>70)tgt=null;
       if(!tgt&&b.pos.distanceTo(b.home)>6){mv.copy(b.home).sub(b.pos).setY(0).normalize();b.yaw=Math.atan2(-mv.x,-mv.z)}
     }
-    if(inStorm(b)||(!b.boss&&stormT<30&&Math.hypot(b.pos.x-stormC.x,b.pos.z-stormC.y)>stormR-12)){mv.set(stormC.x-b.pos.x,0,stormC.y-b.pos.z).normalize();b.yaw=Math.atan2(-mv.x,-mv.z)}
+    if(inStorm(b)||false){mv.set(stormC.x-b.pos.x,0,stormC.y-b.pos.z).normalize();b.yaw=Math.atan2(-mv.x,-mv.z)}
     else if(!b.boss&&ik&&idist<45&&(!tgt||dist>20)){
       mv.set(ik.mesh.position.x-b.pos.x,0,ik.mesh.position.z-b.pos.z).normalize();b.yaw=Math.atan2(-mv.x,-mv.z);
     }
