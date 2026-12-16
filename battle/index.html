@@ -536,6 +536,7 @@ function updateRockets(dt){
         if(Math.abs(p.x-e.pos.x)<1.2*sc&&Math.abs(p.z-e.pos.z)<1.2*sc&&p.y>e.pos.y-.3&&p.y<e.pos.y+2.2*sc){damage(e,r.dmg,r.shooter);if(r.shooter===player)showDmg(r.dmg,false);boom=true;break}
       }
     }
+    if(boom&&!r.visual)for(const o of obs.slice()){if(!isFinite(o.hp))continue;const q=bounds(o);if(Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)<5){if(online.on)netSend({t:'oh',id:o.id,d:300});hurtObs(o,300)}}
     if(boom){const b=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshBasicMaterial({color:0xff9933,transparent:true,opacity:.8}));b.position.copy(p);scene.add(b);booms.push({m:b,t:.35});scene.remove(r.m);rockets.splice(i,1)}
   }
   for(let i=booms.length-1;i>=0;i--){const b=booms[i];b.t-=dt;b.m.scale.setScalar(1+(.35-b.t)*14);b.m.material.opacity=Math.max(0,b.t*2.2);if(b.t<=0){scene.remove(b.m);booms.splice(i,1)}}
