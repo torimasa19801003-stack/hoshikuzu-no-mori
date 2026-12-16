@@ -188,6 +188,7 @@ const WEAPONS={
   assaultX:{name:'鉄腕ガルドのアサルトライフル',slot:0,color:0xffd700,dmg:48,head:1.5,cool:.09,pellets:1,spread:.01,auto:true,len:.85,special:true,mag:40,reload:1.5},
   shotgunX:{name:'紅蓮ミスティのショットガン',slot:1,color:0xff2d95,dmg:90,head:1.5,cool:.7,pellets:1,spread:.004,auto:false,len:.7,special:true,mag:6,reload:2},
   rocket:{name:'ロケットランチャー',slot:2,color:0xff6a00,dmg:130,head:1,cool:1.8,pellets:1,spread:0,auto:false,len:1.0,rocket:true,special:true,mag:1,reload:3},
+  shotgunF:{name:'フレンジーオートショットガン',slot:1,color:0xffd000,dmg:100,head:1.5,cool:.14,pellets:1,spread:.004,auto:true,len:.7,special:true,noBot:true,hidden:true,mag:12,reload:2.2},
   assaultJ:{name:'ジャックポットAR',slot:0,color:0x33ff66,dmg:100,head:2,cool:.3,pellets:1,spread:.008,auto:true,len:.85,special:true,noBot:true,mag:20,reload:2,drain:75},
   sniperX:{name:'氷晶スノウの特別スナイパー',slot:2,color:0x33e0ff,dmg:150,head:999,cool:.9,pellets:1,spread:0,auto:false,len:1.0,special:true,mag:5,reload:2}
 };
@@ -280,10 +281,11 @@ function spawnPickup(k,x,y,z,id){
   const w=WEAPONS[k];
   const m=makeGun(k);m.scale.setScalar(1.4);
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,6,6),new THREE.MeshBasicMaterial({color:w.color,transparent:true,opacity:.4}));
-  beam.position.y=3/1.4;m.add(beam);
+  beam.position.y=3/1.4;if(!w.hidden)m.add(beam);
   if(w.special)m.scale.setScalar(2.2);
   m.position.set(x,y,z);scene.add(m);pickups.push({k,mesh:m,id});
 }
+spawnPickup('shotgunF',-296,.8,297);
 for(let i=0;i<120;i++){
   const k=wkeys[i%3];
   const tt=i<80?TOWNS[Math.floor(i/20)]:null,lim=tt?55:300;
