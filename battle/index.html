@@ -878,26 +878,27 @@ function initNet(){
   const cfg={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}]}};
   let isHost=false;try{isHost=sessionStorage.getItem('mbr_host')===ROOM}catch(e){}
   const dbg=m=>{online.dbg=(online.dbg||[]).concat(m).slice(-4)};dbg(isHost?'役割:ホスト':'役割:参加者');
+  let promoted=false,hostFails=0,joinGuest;
   const tryHost=()=>{
-    const p=new P(hostId,cfg);dbg('ホスト登録中');
+    const p=new P(hostId,cfg);dbg('ホスト登録中');p.on('disconnected',()=>{dbg('署名切断→再接続');try{p.reconnect()}catch(e){}});
     p.on('open',()=>{online.host=true;online.status='ホスト';dbg('ホスト登録OK')});
     p.on('connection',c=>{
       if(online.conns.length>=MODE-1){c.on('open',()=>{c.send({t:'full',f:online.id});setTimeout(()=>c.close(),300)});return}
       dbg('参加者が接続');online.conns.push(c);c.on('data',m=>onNetData(m,c));c.on('close',()=>{online.conns=online.conns.filter(x=>x!==c)})});
     p.on('error',e=>{
       dbg('host err '+e.type);
-      if(e.type==='unavailable-id'){p.destroy();online.status='部屋ID使用中。再試行中…';setTimeout(tryHost,3000)}
+      if(e.type==='unavailable-id'){p.destroy();hostFails++;if(promoted||hostFails>5){promoted=false;online.status='ホストを探しています…';setTimeout(joinGuest,1500)}else{online.status='部屋ID使用中。再試行中…';setTimeout(tryHost,3000)}}
       else{online.status='通信エラー: '+e.type;p.destroy();setTimeout(tryHost,4000)}
     });
   };
   let fails=0;
-  const joinGuest=()=>{
+  joinGuest=()=>{
     const p=new P(undefined,cfg);dbg('サーバー接続中');
-    const retry=()=>{try{p.destroy()}catch(e){}online.hc=null;fails++;online.status='ホストを探しています…('+fails+')';setTimeout(joinGuest,2000)};
+    const retry=()=>{try{p.destroy()}catch(e){}online.hc=null;fails++;if(fails>=6&&fails%6===0&&Math.random()<.7){dbg('ホスト不在→自分がホストに');promoted=true;online.status='ホストになります…';setTimeout(tryHost,Math.random()*2000);return}online.status='ホストを探しています…('+fails+')';setTimeout(joinGuest,1500+Math.random()*1500)};
     p.on('open',()=>{
       dbg('サーバーOK→ホストへ接続');const c=p.connect(hostId,{reliable:true});c.on('error',e=>dbg('conn err '+e.type));
       const to=setTimeout(()=>{if(!c.open){dbg('接続タイムアウト');retry()}},10000);
-      c.on('open',()=>{clearTimeout(to);online.hc=c;online.status='参加中';dbg('ホストと接続OK')});
+      c.on('open',()=>{clearTimeout(to);fails=0;online.hc=c;online.status='参加中';dbg('ホストと接続OK')});
       c.on('data',m=>netHandle(m));
       c.on('close',()=>{online.status='ホストと切断'});
     });
