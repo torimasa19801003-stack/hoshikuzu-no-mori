@@ -99,13 +99,12 @@ const edBtn=document.createElement('div');edBtn.textContent='✏ 編集';edBtn.s
 edBtn.addEventListener('touchstart',e=>{e.preventDefault();if(!editing)startEdit()},{passive:false});edBtn.addEventListener('click',()=>{if(!editing)startEdit()});
 document.body.appendChild(edBtns);document.body.appendChild(edBtn);
 const edTouch=e=>{
-  e.preventDefault();if(!editing)return;
+  if(!editing)return;e.preventDefault();
   const rc=edBox.getBoundingClientRect();
   for(const t of e.touches){const x=(t.clientX-rc.left)/rc.width,y=(t.clientY-rc.top)/rc.height;if(x>=0&&x<1&&y>=0&&y<1)paintAt(Math.floor(y*3),Math.floor(x*3))}
 };
 edBox.addEventListener('touchstart',e=>{if(editing){editing.seen={};editing.pv=null}edTouch(e)},{passive:false});
-edBox.addEventListener('touchmove',edTouch,{passive:false});
-edBox.addEventListener('touchend',e=>e.preventDefault(),{passive:false});
+addEventListener('touchmove',e=>{if(editing&&!e.target.closest)return;if(editing)edTouch(e)},{passive:false});
 function drawEdit(){
   edBtn.style.display=phase==='battle'&&!editing?'block':'none';
   if(!editing){edBox.style.display=edTip.style.display=edBtns.style.display='none';return}
