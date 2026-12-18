@@ -498,7 +498,7 @@ function lobbyUpdate(dt){
   optPads.forEach((p,i)=>p.m.material.color.setHex(i===botOpt?0xffee33:0x886622));
   startPad.scale.setScalar(1+Math.sin(t*4)*.04);
   rankPad.material.color.setHex(rankOn?0xff3355:0x663399);zbPad.material.color.setHex(zeroB?0x33aaff:0x445566);pvPad.material.color.setHex(privM?0xff66cc:0x554455);prPad.material.color.setHex(practice?0xffcc33:0x445544);
-  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🔒 プライベート(Pキー/パッド): ${privM?'ON (ボット無し・オンラインの参加者だけで最後の1人を決める)':'OFF'}<br>🛠 編集練習(Tキー/パッド・オフライン専用): ${practice?'ON (敵なし・木材無限 / BackSpaceでロビーへ)':'OFF'}<br>🧱 ゼロビルド: ${zeroB?'ON (建築禁止)':'OFF'} (Zキーかパッドで切替${online.on?' / 開始時はホストの設定が全員に適用':''})<br>🏆 ${rankText(rankPts)}<br><span style="font-size:12px;color:#8f8">版 12/18-L (壁は1マス壊れたら全壊 / 長押しでなぞったマスが開く)</span><br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
+  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🔒 プライベート(Pキー/パッド): ${privM?'ON (ボット無し・オンラインの参加者だけで最後の1人を決める)':'OFF'}<br>🛠 編集練習(Tキー/パッド・オフライン専用): ${practice?'ON (敵なし・木材無限 / BackSpaceでロビーへ)':'OFF'}<br>🧱 ゼロビルド: ${zeroB?'ON (建築禁止)':'OFF'} (Zキーかパッドで切替${online.on?' / 開始時はホストの設定が全員に適用':''})<br>🏆 ${rankText(rankPts)}<br><span style="font-size:12px;color:#8f8">版 12/18-M (壁は1マス壊れたら全壊 / 長押しでなぞったマスが開く)</span><br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
   cam.position.set(lp.x,1.7,lp.z);cam.rotation.set(-player.pitch,player.yaw,0,'YXZ');cam.updateMatrixWorld();
   ren.render(lobbyScene,cam);
 }
@@ -578,7 +578,30 @@ function pushOut(ent){
     if(px>0&&pz>0){if(px<pz)ent.pos.x+=Math.sign(dx||1)*px;else ent.pos.z+=Math.sign(dz||1)*pz}
   }
 }
+let AC=null,NB=null,sndN=0,sndT=0;
+function ac(){
+  if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();const n=AC.sampleRate*.5,bf=AC.createBuffer(1,n,AC.sampleRate),d=bf.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;NB=bf}catch(e){}}
+  if(AC&&AC.state==='suspended')AC.resume();return AC;
+}
+['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,ac,{passive:true}));
+function sndAt(pos,kind,heavy){
+  if(typeof player==='undefined'||!ac()||!NB)return;
+  const now=AC.currentTime;if(now!==sndT){sndT=now;}
+  const d=pos?pos.distanceTo(player.pos):0,range=kind==='gun'?90:22;
+  if(d>range)return;
+  const v=Math.pow(1-d/range,1.5)*(kind==='gun'?.5:.35);if(v<.01)return;
+  if(AC.currentTime-(sndAt.last||0)<.012&&kind==='gun')return;
+  sndAt.last=AC.currentTime;
+  const s=AC.createBufferSource();s.buffer=NB;s.playbackRate.value=kind==='gun'?(heavy?.6:1):.5+Math.random()*.2;
+  const f=AC.createBiquadFilter(),g=AC.createGain();
+  if(kind==='gun'){f.type='lowpass';f.frequency.value=heavy?1400:2600;g.gain.setValueAtTime(v,now);g.gain.exponentialRampToValueAtTime(.001,now+(heavy?.28:.15))}
+  else{f.type='lowpass';f.frequency.value=380;g.gain.setValueAtTime(v,now);g.gain.exponentialRampToValueAtTime(.001,now+.09)}
+  let node=g;
+  if(pos&&AC.createStereoPanner&&d>.5){const pn=AC.createStereoPanner();const dx=pos.x-player.pos.x,dz=pos.z-player.pos.z;pn.pan.value=Math.max(-1,Math.min(1,(dx*Math.cos(player.yaw)-dz*Math.sin(player.yaw))/Math.max(d,1)));g.connect(pn);pn.connect(AC.destination)}else g.connect(AC.destination);
+  s.connect(f);f.connect(g);s.start(now,Math.random()*.3,kind==='gun'?(heavy?.3:.18):.1);
+}
 function physics(e,dt,move,jump,speed){
+  if(e.ground&&!e.onBus&&!e.air){e.stp=(e.stp||0)+Math.hypot(e.vel.x,e.vel.z)*dt;if(e.stp>2.1){e.stp=0;sndAt(e.pos,'step')}}
   e.vel.x=move.x*speed;e.vel.z=move.z*speed;
   e.pos.x+=e.vel.x*dt;e.pos.z+=e.vel.z*dt;
   pushOut(e);
@@ -599,6 +622,7 @@ function showDmg(n,head){
   const el=$('dmg');el.textContent=(dmgHead?'HEAD ':'')+'-'+dmgSum;el.style.color=dmgHead?'#ff3':'#fff';el.style.opacity=1;
 }
 function shoot(origin,dir,shooter,dmg,headMul=1.5){
+  sndAt(origin,'gun',dmg>=70);
   ray.set(origin,dir);ray.far=400;
   const targets=[];
   const ents=[player,...bots,...(shooter===player&&!privM?[]:Object.values(remotes))].filter(e=>e.alive&&!e.onBus&&e!==shooter);
@@ -962,7 +986,7 @@ function netHandle(m){
   else if(m.t==='di')spawnItem(m.ty,m.x,m.y,m.z,m.id);
   else if(m.t==='wd')spawnWood(m.x,m.y,m.z);
   else if(m.t==='rk')fireRocket(new THREE.Vector3(...m.a),new THREE.Vector3(...m.d),null,0,true);
-  else if(m.t==='sh')addTracer(new THREE.Vector3(...m.a),new THREE.Vector3(...m.b));
+  else if(m.t==='sh'){sndAt(new THREE.Vector3(...m.a),'gun');addTracer(new THREE.Vector3(...m.a),new THREE.Vector3(...m.b))}else if(0)addTracer(new THREE.Vector3(...m.a),new THREE.Vector3(...m.b));
   else if(m.t==='ed'){const o=walls.find(o=>o.id===m.id);if(o)toggleWall(o)}
   else if(m.t==='oh'){const o=obs.find(o=>o.id===m.id);if(o)hurtObs(o,m.d)}
   else if(m.t==='b')buildAt(m.ty,new THREE.Vector3(m.x,m.y,m.z),m.yw,m.id,!!m.sm);
