@@ -19,7 +19,7 @@ html,body{margin:0;overflow:hidden;background:#000;font-family:sans-serif;color:
 <div id="msg"><h1>MINI BATTLE ROYALE</h1>
 <div>クリックで開始<br>WASD:移動 / Shift:ダッシュ / Space:ジャンプ(バスでは降下) / マウス:視点 / 左クリック:撃つ / 1,2,3:武器切替<br>
 落ちている武器(アサルト・ショットガン・スナイパー)を拾おう / 右クリック:照準 / C:しゃがみ / Shift+C:スライディング / 水色のパッド:ジャンプパッド
-Q:壁 E:階段 R:床 V:壁のマスを編集(3x3グリッドを開閉) F:撃つ / G:リロード (木材を消費。木を撃つと木材が手に入る)<br>最後の1人まで生き残れ!ストームに注意</div></div>
+Q:壁 E:階段 R:床 V:壁を編集(エイムしてV→マスを選んで確定) F:撃つ / G:リロード (木材を消費。木を撃つと木材が手に入る)<br>最後の1人まで生き残れ!ストームに注意</div></div>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -85,7 +85,42 @@ function addBox(w,h,d,x,y,z,color,opts={}){
 function removeObs(o){scene.remove(o.mesh);const i=obs.indexOf(o);if(i>=0)obs.splice(i,1);const j=walls.indexOf(o);if(j>=0)walls.splice(j,1)}
 function toggleWall(o){const m=o.mesh.material,i=obs.indexOf(o);if(o.open){o.open=false;if(i<0)obs.push(o);m.transparent=false;m.opacity=1;m.color.setHex(0xc9a66b)}else{o.open=true;if(i>=0)obs.splice(i,1);m.transparent=true;m.opacity=.25;m.color.setHex(0x66ccff)}}
 const editRay=new THREE.Raycaster();
-function editWall(){cam.updateMatrixWorld(true);walls.forEach(w=>w.mesh.updateMatrixWorld(true));editRay.setFromCamera(new THREE.Vector2(0,0),cam);editRay.far=14;const hit=editRay.intersectObjects(walls.map(w=>w.mesh),false)[0];if(!hit){feed('編集: 壁のマスにエイムして V');return}const o=walls.find(w=>w.mesh===hit.object);if(!o)return;toggleWall(o);feed(o.open?'マスを開けた':'マスを閉じた');if(online.on)netSend({t:'ed',id:o.id})}
+let editing=null;
+const edBox=document.createElement('div');edBox.style.cssText='position:fixed;left:50%;top:50%;width:270px;height:270px;margin:-135px 0 0 -135px;display:none;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4px;z-index:50;pointer-events:none';
+const edTip=document.createElement('div');edTip.style.cssText='position:fixed;left:50%;top:50%;margin-top:150px;transform:translateX(-50%);display:none;color:#fff;background:#000a;padding:6px 12px;font-size:14px;z-index:50;white-space:nowrap';edTip.textContent='マウスで選んでクリック(青=開く) / 1-9キーでも可 / V・Enterで確定 / 右クリックでリセット / Escで中止';
+document.body.appendChild(edBox);document.body.appendChild(edTip);
+function drawEdit(){
+  if(!editing){edBox.style.display=edTip.style.display='none';return}
+  edBox.style.display='grid';edTip.style.display='block';
+  const hc=Math.min(2,Math.max(0,Math.floor(editing.cx/90))),hr=Math.min(2,Math.max(0,Math.floor(editing.cy/90)));
+  let h='';
+  for(let r=0;r<3;r++)for(let c=0;c<3;c++){
+    const i=editing.flip?2-c:c,j=2-r,open=editing.pend[i*3+j],hov=r===hr&&c===hc;
+    h+=`<div style="background:${open?'rgba(80,200,255,.65)':'rgba(200,160,100,.55)'};border:3px solid ${hov?'#ff0':'#fff8'};box-sizing:border-box;color:#fff;font-size:13px;padding:2px">${r*3+c+1}</div>`;
+  }
+  edBox.innerHTML=h;
+}
+function startEdit(){
+  cam.updateMatrixWorld(true);walls.forEach(w=>w.mesh.updateMatrixWorld(true));
+  editRay.setFromCamera(new THREE.Vector2(0,0),cam);editRay.far=14;
+  const hit=editRay.intersectObjects(walls.map(w=>w.mesh),false)[0];
+  const o=hit&&walls.find(w=>w.mesh===hit.object);
+  if(!o){feed('編集: 壁にエイムして V');return}
+  const cells=walls.filter(w=>w.grp===o.grp);
+  const pend=new Array(9).fill(false);cells.forEach(c=>{pend[c.gi*3+c.gj]=!!c.open});
+  const dot=Math.cos(o.rot)*Math.cos(player.yaw)+Math.sin(o.rot)*Math.sin(player.yaw);
+  editing={grp:o.grp,pend,cx:135,cy:135,flip:dot<0};fire=false;drawEdit();
+}
+function endEdit(apply){
+  if(editing&&apply){
+    for(const c of walls.filter(w=>w.grp===editing.grp)){
+      if(!!c.open!==editing.pend[c.gi*3+c.gj]){toggleWall(c);if(online.on)netSend({t:'ed',id:c.id})}
+    }
+    feed('編集を確定');
+  }
+  editing=null;drawEdit();
+}
+function editClick(r,c){const i=editing.flip?2-c:c,j=2-r;editing.pend[i*3+j]=!editing.pend[i*3+j];drawEdit()}
 // buildings
 const winGeo=new THREE.BoxGeometry(1.6,1.8,.12),winMat=new THREE.MeshLambertMaterial({color:0x7fb3d6,emissive:0x16303f});
 const frameGeo=new THREE.BoxGeometry(1.9,2.1,.1),frameMat=new THREE.MeshLambertMaterial({color:0xf2f2f2});
@@ -323,16 +358,17 @@ function dropPlayer(){player.onBus=false;player.air=true;player.vel.set(0,0,0)}
 const keys={};let locked=false,fire=false,ads=false,fireBuf=0;
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.ctrlKey&&e.code==='KeyK'){e.preventDefault();if(phase==='battle'&&!over&&!jackDone&&!(online.on&&!online.host)){jackDone=true;const a=R(0,6.28),d=Math.sqrt(rng())*stormR*.8;dropWeapon('assaultJ',stormC.x+Math.cos(a)*d,70,stormC.y+Math.sin(a)*d)}return}if((over&&(e.code==='KeyR'||e.code==='Enter'))||(e.code==='Enter'&&phase==='battle'&&!player.alive&&!player.onBus)){if(ROOM)location.hash='';location.reload()}if(phase==='lobby'&&e.code==='KeyZ')zeroB=!zeroB;if(phase==='lobby'&&e.code==='KeyP')privM=!privM;if(!locked)return;
+  if(editing){if(e.code==='KeyV'||e.code==='Enter')endEdit(true);else if(/^Digit[1-9]$/.test(e.code)){const n=+e.code[5]-1;editClick(Math.floor(n/3),n%3)}return}
   if(e.code==='Digit1')selectSlot(0);if(e.code==='Digit2')selectSlot(1);if(e.code==='Digit3')selectSlot(2);
   if(e.code==='KeyF'){fire=true;fireBuf=.4}if(e.code==='KeyG')startReload();if(e.code==='Digit4'&&!player.onBus)useMed();if(e.code==='Digit5'&&!player.onBus)useBoost();
   if(player.onBus||player.air)return;
-  if(e.code==='KeyV')editWall();if(e.code==='KeyQ')build('wall');if(e.code==='KeyE')build('stairs');if(e.code==='KeyR')build('floor');
+  if(e.code==='KeyV')startEdit();if(e.code==='KeyQ')build('wall');if(e.code==='KeyE')build('stairs');if(e.code==='KeyR')build('floor');
   if(e.code==='KeyC'&&keys.ShiftLeft&&player.ground&&player.slide<=0&&(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD))player.slide=.8;});
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyF')fire=false});
-addEventListener('mousedown',e=>{if(over)return;if(!locked){ren.domElement.requestPointerLock();return}if(e.button===0){fire=true;fireBuf=.4}if(e.button===2)ads=true});
+addEventListener('mousedown',e=>{if(over)return;if(!locked){ren.domElement.requestPointerLock();return}if(editing){if(e.button===0){const c=Math.min(2,Math.max(0,Math.floor(editing.cx/90))),r=Math.min(2,Math.max(0,Math.floor(editing.cy/90)));editClick(r,c)}else if(e.button===2){editing.pend.fill(false);walls.filter(w=>w.grp===editing.grp).forEach(w=>{editing.pend[w.gi*3+w.gj]=!!w.open});drawEdit()}return}if(e.button===0){fire=true;fireBuf=.4}if(e.button===2)ads=true});
 addEventListener('mouseup',e=>{if(e.button===0)fire=false;if(e.button===2)ads=false});
-document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===ren.domElement;msg.style.display=over?'flex':locked?'none':'flex'});
-addEventListener('mousemove',e=>{if(!locked)return;const s=.0025*(cam.fov/70);player.yaw-=e.movementX*s;player.pitch=Math.max(-1.2,Math.min(1.2,player.pitch+e.movementY*s))});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===ren.domElement;if(!locked&&editing)endEdit(false);msg.style.display=over?'flex':locked?'none':'flex'});
+addEventListener('mousemove',e=>{if(!locked)return;if(editing){editing.cx=Math.max(0,Math.min(269,editing.cx+e.movementX*.7));editing.cy=Math.max(0,Math.min(269,editing.cy+e.movementY*.7));drawEdit();return}const s=.0025*(cam.fov/70);player.yaw-=e.movementX*s;player.pitch=Math.max(-1.2,Math.min(1.2,player.pitch+e.movementY*s))});
 const $=id=>document.getElementById(id);const msg=$('msg');
 let over=false;
 
@@ -453,7 +489,7 @@ function buildAt(type,pos,yaw,id,simple){
   if(type==='wall'&&!simple){
     const cw=5/3,ch=4/3,cs=Math.abs(Math.cos(yaw)),sn=Math.abs(Math.sin(yaw)),dx=Math.cos(yaw),dz=-Math.sin(yaw);
     for(let i=0;i<3;i++)for(let j=0;j<3;j++){
-      const c=addBox(cw,ch,.4,p.x+dx*(i-1)*cw,pos.y+ch*(j+.5),p.z+dz*(i-1)*cw,0xc9a66b,{hp:150});c.id=id+'c'+i+j;walls.push(c);
+      const c=addBox(cw,ch,.4,p.x+dx*(i-1)*cw,pos.y+ch*(j+.5),p.z+dz*(i-1)*cw,0xc9a66b,{hp:150});c.id=id+'c'+i+j;c.grp=id;c.gi=i;c.gj=j;walls.push(c);
       c.mesh.rotation.y=yaw;c.rot=yaw;c.hw=cw/2*cs+.2*sn;c.hd=cw/2*sn+.2*cs;
     }
   }
