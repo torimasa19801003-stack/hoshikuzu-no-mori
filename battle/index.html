@@ -86,12 +86,30 @@ function removeObs(o){scene.remove(o.mesh);const i=obs.indexOf(o);if(i>=0)obs.sp
 function toggleWall(o){const m=o.mesh.material,i=obs.indexOf(o);if(o.open){o.open=false;if(i<0)obs.push(o);m.transparent=false;m.opacity=1;m.color.setHex(0xc9a66b)}else{o.open=true;if(i>=0)obs.splice(i,1);m.transparent=true;m.opacity=.25;m.color.setHex(0x66ccff)}}
 const editRay=new THREE.Raycaster();
 let editing=null;
-const edBox=document.createElement('div');edBox.style.cssText='position:fixed;left:50%;top:50%;width:270px;height:270px;margin:-135px 0 0 -135px;display:none;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4px;z-index:50;pointer-events:none';
-const edTip=document.createElement('div');edTip.style.cssText='position:fixed;left:50%;top:50%;margin-top:150px;transform:translateX(-50%);display:none;color:#fff;background:#000a;padding:6px 12px;font-size:14px;z-index:50;white-space:nowrap';edTip.textContent='マウスで選んでクリック(青=開く。長押し中はなぞって選択→離して確定) / 1-9キーでも可 / V・Enterで確定 / 右クリックでリセット / Escで中止';
+const edBox=document.createElement('div');edBox.style.cssText='position:fixed;left:50%;top:50%;width:270px;height:270px;margin:-135px 0 0 -135px;display:none;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4px;z-index:50;touch-action:none';
+const edTip=document.createElement('div');edTip.style.cssText='position:fixed;left:50%;top:50%;margin-top:150px;transform:translateX(-50%);display:none;color:#fff;background:#000a;padding:6px 12px;font-size:14px;z-index:50;white-space:nowrap';edTip.style.pointerEvents='none';edTip.textContent='タッチ: マスをタップ/なぞって選択→確定ボタン / マウスで選んでクリック(青=開く。長押し中はなぞって選択→離して確定) / 1-9キーでも可 / V・Enterで確定 / 右クリックでリセット / Escで中止';
 document.body.appendChild(edBox);document.body.appendChild(edTip);
+const BTN='pointer-events:auto;touch-action:none;font-size:20px;padding:16px 22px;margin:0 6px;border-radius:10px;border:2px solid #fff;color:#fff;';
+const edBtns=document.createElement('div');edBtns.style.cssText='position:fixed;left:50%;top:50%;margin-top:200px;transform:translateX(-50%);display:none;z-index:51;white-space:nowrap';
+const mkBtn=(label,bg,fn,box)=>{const b=document.createElement('div');b.textContent=label;b.style.cssText=BTN+'background:'+bg+';display:inline-block;cursor:pointer';b.addEventListener('touchstart',e=>{e.preventDefault();fn()},{passive:false});b.addEventListener('click',fn);box.appendChild(b);return b};
+mkBtn('✔ 確定','#2a8a3a',()=>{if(editing)endEdit(true)},edBtns);
+mkBtn('↺ リセット','#555',()=>{if(editing){const cs=walls.filter(w=>w.grp===editing.grp);editing.pend.fill(false);cs.forEach(w=>{editing.pend[w.gi*3+w.gj]=!!w.open});drawEdit()}},edBtns);
+mkBtn('✕ 中止','#8a2a2a',()=>{endEdit(false)},edBtns);
+const edBtn=document.createElement('div');edBtn.textContent='✏ 編集';edBtn.style.cssText=BTN+'position:fixed;right:20px;bottom:90px;background:#2266aa;z-index:49;display:none;cursor:pointer';
+edBtn.addEventListener('touchstart',e=>{e.preventDefault();if(!editing)startEdit()},{passive:false});edBtn.addEventListener('click',()=>{if(!editing)startEdit()});
+document.body.appendChild(edBtns);document.body.appendChild(edBtn);
+const edTouch=e=>{
+  e.preventDefault();if(!editing)return;
+  const rc=edBox.getBoundingClientRect();
+  for(const t of e.touches){const x=(t.clientX-rc.left)/rc.width,y=(t.clientY-rc.top)/rc.height;if(x>=0&&x<1&&y>=0&&y<1)paintAt(Math.floor(y*3),Math.floor(x*3))}
+};
+edBox.addEventListener('touchstart',e=>{if(editing){editing.seen={};editing.pv=null}edTouch(e)},{passive:false});
+edBox.addEventListener('touchmove',edTouch,{passive:false});
+edBox.addEventListener('touchend',e=>e.preventDefault(),{passive:false});
 function drawEdit(){
-  if(!editing){edBox.style.display=edTip.style.display='none';return}
-  edBox.style.display='grid';edTip.style.display='block';
+  edBtn.style.display=phase==='battle'&&!editing?'block':'none';
+  if(!editing){edBox.style.display=edTip.style.display=edBtns.style.display='none';return}
+  edBox.style.display='grid';edTip.style.display='block';edBtns.style.display='block';
   const hc=Math.min(2,Math.max(0,Math.floor(editing.cx/90))),hr=Math.min(2,Math.max(0,Math.floor(editing.cy/90)));
   let h='';
   for(let r=0;r<3;r++)for(let c=0;c<3;c++){
@@ -122,7 +140,8 @@ function endEdit(apply){
   }
   editing=null;drawEdit();
 }
-function paintEdit(){const c=Math.min(2,Math.max(0,Math.floor(editing.cx/90))),r=Math.min(2,Math.max(0,Math.floor(editing.cy/90))),k=r*3+c;if(editing.seen[k])return;editing.seen[k]=1;const i=editing.flip?2-c:c,j=2-r,idx=i*3+j;if(editing.pv===null)editing.pv=!editing.pend[idx];editing.pend[idx]=editing.pv;drawEdit()}
+function paintEdit(){paintAt(Math.min(2,Math.max(0,Math.floor(editing.cy/90))),Math.min(2,Math.max(0,Math.floor(editing.cx/90))))}
+function paintAt(r,c){const k=r*3+c;if(editing.seen[k])return;editing.seen[k]=1;const i=editing.flip?2-c:c,j=2-r,idx=i*3+j;if(editing.pv===null)editing.pv=!editing.pend[idx];editing.pend[idx]=editing.pv;drawEdit()}
 function editClick(r,c){const i=editing.flip?2-c:c,j=2-r;editing.pend[i*3+j]=!editing.pend[i*3+j];drawEdit()}
 // buildings
 const winGeo=new THREE.BoxGeometry(1.6,1.8,.12),winMat=new THREE.MeshLambertMaterial({color:0x7fb3d6,emissive:0x16303f});
@@ -437,7 +456,7 @@ function startBattle(){
   else norm.slice(BOT_OPTS[botOpt].c).forEach(b=>{b.alive=false;b.onBus=false;b.mesh.visible=false});
   if(privM)bots.forEach(b=>{b.alive=false;b.onBus=false;b.mesh.visible=false});
   if(practice){bots.forEach(b=>{b.alive=false;b.onBus=false;b.mesh.visible=false});player.onBus=false;player.air=false;player.pos.set(0,0,0);player.vel.set(0,0,0);player.yaw=0;stormT=1e9;jackDone=true;zeroB=false;player.wood=999;buildAt('wall',player.pos,0,'pw'+(buildN++));feed('編集練習: 壁にエイムして V か 左長押し / BackSpaceでロビーへ')}
-  msg.innerHTML=battleHtml;cam.fov=70;cam.updateProjectionMatrix();clock.getDelta();
+  edBtn.style.display='block';msg.innerHTML=battleHtml;cam.fov=70;cam.updateProjectionMatrix();clock.getDelta();
 }
 function lobbyUpdate(dt){
   if(locked){
