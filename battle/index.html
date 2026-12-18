@@ -100,11 +100,12 @@ function drawEdit(){
   }
   edBox.innerHTML=h;
 }
-function startEdit(){
+function startEdit(strict){
   cam.updateMatrixWorld(true);walls.forEach(w=>w.mesh.updateMatrixWorld(true));
   editRay.setFromCamera(new THREE.Vector2(0,0),cam);editRay.far=14;
   const hit=editRay.intersectObjects(walls.map(w=>w.mesh),false)[0];
   let o=hit&&walls.find(w=>w.mesh===hit.object);
+  if(!o&&strict)return;
   if(!o){const dv=new THREE.Vector3();cam.getWorldDirection(dv);const cp=new THREE.Vector3();cam.getWorldPosition(cp);let best=.9;for(const w of walls){const q=bounds(w),v=new THREE.Vector3(q.x,q.y,q.z).sub(cp),d=v.length();if(d>12||d<.1)continue;const cs=v.dot(dv)/d;if(cs>best){best=cs;o=w}}}
   if(!o){feed(walls.length?'編集: 壁に近づいて向いて V':'編集: 壁がありません(Qで建てる)');return}
   const cells=walls.filter(w=>w.grp===o.grp);
@@ -358,7 +359,7 @@ function dropPlayer(){player.onBus=false;player.air=true;player.vel.set(0,0,0)}
 // input
 const keys={};let locked=false,fire=false,ads=false,fireBuf=0;
 addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.ctrlKey&&e.code==='KeyK'){e.preventDefault();if(phase==='battle'&&!over&&!jackDone&&!(online.on&&!online.host)){jackDone=true;const a=R(0,6.28),d=Math.sqrt(rng())*stormR*.8;dropWeapon('assaultJ',stormC.x+Math.cos(a)*d,70,stormC.y+Math.sin(a)*d)}return}if((over&&(e.code==='KeyR'||e.code==='Enter'))||(e.code==='Enter'&&phase==='battle'&&!player.alive&&!player.onBus)){if(ROOM)location.hash='';location.reload()}if(phase==='lobby'&&e.code==='KeyZ')zeroB=!zeroB;if(phase==='lobby'&&e.code==='KeyP')privM=!privM;if(!locked)return;
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.ctrlKey&&e.code==='KeyK'){e.preventDefault();if(phase==='battle'&&!over&&!jackDone&&!(online.on&&!online.host)){jackDone=true;const a=R(0,6.28),d=Math.sqrt(rng())*stormR*.8;dropWeapon('assaultJ',stormC.x+Math.cos(a)*d,70,stormC.y+Math.sin(a)*d)}return}if((over&&(e.code==='KeyR'||e.code==='Enter'))||(e.code==='Enter'&&phase==='battle'&&!player.alive&&!player.onBus)){if(ROOM)location.hash='';location.reload()}if(phase==='lobby'&&e.code==='KeyZ')zeroB=!zeroB;if(phase==='lobby'&&e.code==='KeyP')privM=!privM;if(phase==='lobby'&&e.code==='KeyT'&&!online.on)practice=!practice;if(practice&&phase==='battle'&&e.code==='Backspace')location.reload();if(!locked)return;
   if(editing){if(e.code==='KeyV'||e.code==='Enter')endEdit(true);else if(/^Digit[1-9]$/.test(e.code)){const n=+e.code[5]-1;editClick(Math.floor(n/3),n%3)}return}
   if(e.code==='Digit1')selectSlot(0);if(e.code==='Digit2')selectSlot(1);if(e.code==='Digit3')selectSlot(2);
   if(e.code==='KeyF'){fire=true;fireBuf=.4}if(e.code==='KeyG')startReload();if(e.code==='Digit4'&&!player.onBus)useMed();if(e.code==='Digit5'&&!player.onBus)useBoost();
@@ -366,8 +367,8 @@ addEventListener('keydown',e=>{keys[e.code]=true;if(e.ctrlKey&&e.code==='KeyK'){
   if(e.code==='KeyV')startEdit();if(e.code==='KeyQ')build('wall');if(e.code==='KeyE')build('stairs');if(e.code==='KeyR')build('floor');
   if(e.code==='KeyC'&&keys.ShiftLeft&&player.ground&&player.slide<=0&&(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD))player.slide=.8;});
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyF')fire=false});
-addEventListener('mousedown',e=>{if(over)return;if(!locked){ren.domElement.requestPointerLock();return}if(editing){if(e.button===0){const c=Math.min(2,Math.max(0,Math.floor(editing.cx/90))),r=Math.min(2,Math.max(0,Math.floor(editing.cy/90)));editClick(r,c)}else if(e.button===2){editing.pend.fill(false);walls.filter(w=>w.grp===editing.grp).forEach(w=>{editing.pend[w.gi*3+w.gj]=!!w.open});drawEdit()}return}if(e.button===0){fire=true;fireBuf=.4}if(e.button===2)ads=true});
-addEventListener('mouseup',e=>{if(e.button===0)fire=false;if(e.button===2)ads=false});
+addEventListener('mousedown',e=>{if(over)return;if(!locked){ren.domElement.requestPointerLock();return}if(editing){if(e.button===0){const c=Math.min(2,Math.max(0,Math.floor(editing.cx/90))),r=Math.min(2,Math.max(0,Math.floor(editing.cy/90)));editClick(r,c)}else if(e.button===2){editing.pend.fill(false);walls.filter(w=>w.grp===editing.grp).forEach(w=>{editing.pend[w.gi*3+w.gj]=!!w.open});drawEdit()}return}if(e.button===0){fire=true;fireBuf=.4;clearTimeout(lpT);lpT=setTimeout(()=>{if(fire&&!editing&&!over&&!player.onBus&&!player.air)startEdit(true)},450)}if(e.button===2)ads=true});
+addEventListener('mouseup',e=>{if(e.button===0){fire=false;clearTimeout(lpT)}if(e.button===2)ads=false});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===ren.domElement;if(!locked&&editing)endEdit(false);msg.style.display=over?'flex':locked?'none':'flex'});
 addEventListener('mousemove',e=>{if(!locked)return;if(editing){editing.cx=Math.max(0,Math.min(269,editing.cx+e.movementX*.7));editing.cy=Math.max(0,Math.min(269,editing.cy+e.movementY*.7));drawEdit();return}const s=.0025*(cam.fov/70);player.yaw-=e.movementX*s;player.pitch=Math.max(-1.2,Math.min(1.2,player.pitch+e.movementY*s))});
 const $=id=>document.getElementById(id);const msg=$('msg');
@@ -414,8 +415,9 @@ const tierOf=p=>{let r=TIERS[0];for(const t of TIERS)if(p>=t[1])r=t;return r};
 const rankText=p=>{const r=tierOf(p),i=TIERS.indexOf(r),n=TIERS[i+1];return `${r[0]} ${p}pt${n?` (次: ${n[0]}まであと${n[1]-p})`:''}`};
 const rankPad=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,.15,32),new THREE.MeshBasicMaterial({color:0x663399}));rankPad.position.set(0,.08,4);lobbyScene.add(rankPad);
 lobbyLabel('RANK ON/OFF',0,3,4,5,'#fc8');
-let onRankPad=false,zeroB=false,onZbPad=false,privM=false,onPvPad=false;
+let onRankPad=false,zeroB=false,onZbPad=false,privM=false,onPvPad=false,practice=false,onPrPad=false,lpT=0;
 const pvPad=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,.15,32),new THREE.MeshBasicMaterial({color:0x554455}));pvPad.position.set(5,.08,8);lobbyScene.add(pvPad);
+const prPad=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,.15,32),new THREE.MeshBasicMaterial({color:0x445544}));prPad.position.set(-10,.08,-4);lobbyScene.add(prPad);lobbyLabel('編集練習',-10,3,-4,6,'#fc8');
 lobbyLabel('プライベート(仲間だけで対戦)',5,3,8,6,'#fcf');
 const zbPad=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,.15,32),new THREE.MeshBasicMaterial({color:0x445566}));zbPad.position.set(-6,.08,6);lobbyScene.add(zbPad);
 lobbyLabel('ゼロビルド ON/OFF',-6,3,6,5,'#9cf');
@@ -426,13 +428,14 @@ for(const q of netPads.slice(1)){q.m=new THREE.Mesh(new THREE.CylinderGeometry(2
 let netHold=0;
 function netLink(){return location.href.split('#')[0]+'#room='+ROOM+(MODE>2?'&m='+MODE:'')}
 function startBattle(){
-  if(!online.on||!Object.keys(remotes).length)privM=false;
+  if(!online.on||!Object.keys(remotes).length)privM=false;if(online.on)practice=false;
   phase='battle';lobbyHud.style.display='none';$('hud').style.display='';
   online.started=true;const now=performance.now();Object.values(remotes).forEach(r=>r.seen=now);
   const norm=bots.filter(b=>!b.boss).sort(()=>Math.random()-.5);
   if(online.on&&!online.host)bots.forEach(b=>{b.alive=false;b.onBus=false;b.mesh.visible=false});
   else norm.slice(BOT_OPTS[botOpt].c).forEach(b=>{b.alive=false;b.onBus=false;b.mesh.visible=false});
   if(privM)bots.forEach(b=>{b.alive=false;b.onBus=false;b.mesh.visible=false});
+  if(practice){bots.forEach(b=>{b.alive=false;b.onBus=false;b.mesh.visible=false});player.onBus=false;player.air=false;player.pos.set(0,0,0);player.vel.set(0,0,0);player.yaw=0;stormT=1e9;jackDone=true;zeroB=false;player.wood=999;buildAt('wall',player.pos,0,'pw'+(buildN++));feed('編集練習: 壁にエイムして V か 左長押し / BackSpaceでロビーへ')}
   msg.innerHTML=battleHtml;cam.fov=70;cam.updateProjectionMatrix();clock.getDelta();
 }
 function lobbyUpdate(dt){
@@ -446,6 +449,7 @@ function lobbyUpdate(dt){
     if(onR&&!onRankPad)rankOn=!rankOn;onRankPad=onR;
     const onZ=Math.hypot(lp.x-zbPad.position.x,lp.z-zbPad.position.z)<2.2;if(onZ&&!onZbPad)zeroB=!zeroB;onZbPad=onZ;
     const onP=Math.hypot(lp.x-pvPad.position.x,lp.z-pvPad.position.z)<2.2;if(onP&&!onPvPad)privM=!privM;onPvPad=onP;
+    const onT=Math.hypot(lp.x-prPad.position.x,lp.z-prPad.position.z)<2.2;if(onT&&!onPrPad&&!online.on)practice=!practice;onPrPad=onT;
     const np=netPads.find(q=>Math.hypot(lp.x-q.x,lp.z-q.z)<2.2);if(np){netHold+=dt;if(netHold>1){
       if(ROOM)location.hash='';else{const code=Math.random().toString(36).slice(2,8);const hs='room='+code+(np.n>2?'&m='+np.n:'');location.hash=hs;try{sessionStorage.setItem('mbr_host',code)}catch(e){}try{navigator.clipboard.writeText(location.href.split('#')[0]+'#'+hs)}catch(e){}}
       location.reload();return}}else netHold=0;
@@ -458,14 +462,15 @@ function lobbyUpdate(dt){
   }
   optPads.forEach((p,i)=>p.m.material.color.setHex(i===botOpt?0xffee33:0x886622));
   startPad.scale.setScalar(1+Math.sin(t*4)*.04);
-  rankPad.material.color.setHex(rankOn?0xff3355:0x663399);zbPad.material.color.setHex(zeroB?0x33aaff:0x445566);pvPad.material.color.setHex(privM?0xff66cc:0x554455);
-  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🔒 プライベート(Pキー/パッド): ${privM?'ON (ボット無し・オンラインの参加者だけで最後の1人を決める)':'OFF'}<br>🧱 ゼロビルド: ${zeroB?'ON (建築禁止)':'OFF'} (Zキーかパッドで切替${online.on?' / 開始時はホストの設定が全員に適用':''})<br>🏆 ${rankText(rankPts)}<br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
+  rankPad.material.color.setHex(rankOn?0xff3355:0x663399);zbPad.material.color.setHex(zeroB?0x33aaff:0x445566);pvPad.material.color.setHex(privM?0xff66cc:0x554455);prPad.material.color.setHex(practice?0xffcc33:0x445544);
+  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🔒 プライベート(Pキー/パッド): ${privM?'ON (ボット無し・オンラインの参加者だけで最後の1人を決める)':'OFF'}<br>🛠 編集練習(Tキー/パッド・オフライン専用): ${practice?'ON (敵なし・木材無限 / BackSpaceでロビーへ)':'OFF'}<br>🧱 ゼロビルド: ${zeroB?'ON (建築禁止)':'OFF'} (Zキーかパッドで切替${online.on?' / 開始時はホストの設定が全員に適用':''})<br>🏆 ${rankText(rankPts)}<br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
   cam.position.set(lp.x,1.7,lp.z);cam.rotation.set(-player.pitch,player.yaw,0,'YXZ');cam.updateMatrixWorld();
   ren.render(lobbyScene,cam);
 }
 let buildN=0,dropN=0,jackDone=false;
 function build(type){
   if(zeroB){feed('ゼロビルド: 建築禁止');return}
+  if(practice)player.wood=999;
   if(player.wood<10)return;
   if(type==='stairs'&&player.wood<20)return;
   player.wood-=type==='stairs'?20:10;
@@ -634,7 +639,7 @@ function dropWeapon(k,x,y,z){if(k==='assaultJ')jackBanner();const id=online.on?'
 function dropItem(t,x,y,z){const id=online.on?'e'+online.id+(dropN++):undefined;spawnItem(t,x,y,z,id);if(online.on)netSend({t:'di',ty:t,x,y,z,id})}
 function dropWood(x,y,z){spawnWood(x,y,z);if(online.on)netSend({t:'wd',x,y,z})}
 function checkWin(){
-  if(privM||(online.on&&!online.host))return;
+  if(privM||practice||(online.on&&!online.host))return;
   if(!bots.some(b=>b.alive)){if(online.on)netSend({t:'win'});end(true)}
 }
 function end(win){
