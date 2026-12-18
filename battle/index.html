@@ -87,7 +87,7 @@ function toggleWall(o){const m=o.mesh.material,i=obs.indexOf(o);if(o.open){o.ope
 const editRay=new THREE.Raycaster();
 let editing=null;
 const edBox=document.createElement('div');edBox.style.cssText='position:fixed;left:50%;top:50%;width:270px;height:270px;margin:-135px 0 0 -135px;display:none;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4px;z-index:50;pointer-events:none';
-const edTip=document.createElement('div');edTip.style.cssText='position:fixed;left:50%;top:50%;margin-top:150px;transform:translateX(-50%);display:none;color:#fff;background:#000a;padding:6px 12px;font-size:14px;z-index:50;white-space:nowrap';edTip.textContent='マウスで選んでクリック(青=開く) / 1-9キーでも可 / V・Enterで確定 / 右クリックでリセット / Escで中止';
+const edTip=document.createElement('div');edTip.style.cssText='position:fixed;left:50%;top:50%;margin-top:150px;transform:translateX(-50%);display:none;color:#fff;background:#000a;padding:6px 12px;font-size:14px;z-index:50;white-space:nowrap';edTip.textContent='マウスで選んでクリック(青=開く。長押し中はなぞって選択→離して確定) / 1-9キーでも可 / V・Enterで確定 / 右クリックでリセット / Escで中止';
 document.body.appendChild(edBox);document.body.appendChild(edTip);
 function drawEdit(){
   if(!editing){edBox.style.display=edTip.style.display='none';return}
@@ -122,6 +122,7 @@ function endEdit(apply){
   }
   editing=null;drawEdit();
 }
+function paintEdit(){const c=Math.min(2,Math.max(0,Math.floor(editing.cx/90))),r=Math.min(2,Math.max(0,Math.floor(editing.cy/90))),k=r*3+c;if(editing.seen[k])return;editing.seen[k]=1;const i=editing.flip?2-c:c,j=2-r,idx=i*3+j;if(editing.pv===null)editing.pv=!editing.pend[idx];editing.pend[idx]=editing.pv;drawEdit()}
 function editClick(r,c){const i=editing.flip?2-c:c,j=2-r;editing.pend[i*3+j]=!editing.pend[i*3+j];drawEdit()}
 // buildings
 const winGeo=new THREE.BoxGeometry(1.6,1.8,.12),winMat=new THREE.MeshLambertMaterial({color:0x7fb3d6,emissive:0x16303f});
@@ -367,10 +368,10 @@ addEventListener('keydown',e=>{keys[e.code]=true;if(e.ctrlKey&&e.code==='KeyK'){
   if(e.code==='KeyV')startEdit();if(e.code==='KeyQ')build('wall');if(e.code==='KeyE')build('stairs');if(e.code==='KeyR')build('floor');
   if(e.code==='KeyC'&&keys.ShiftLeft&&player.ground&&player.slide<=0&&(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD))player.slide=.8;});
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyF')fire=false});
-addEventListener('mousedown',e=>{if(over)return;if(!locked){ren.domElement.requestPointerLock();return}if(editing){if(e.button===0){const c=Math.min(2,Math.max(0,Math.floor(editing.cx/90))),r=Math.min(2,Math.max(0,Math.floor(editing.cy/90)));editClick(r,c)}else if(e.button===2){editing.pend.fill(false);walls.filter(w=>w.grp===editing.grp).forEach(w=>{editing.pend[w.gi*3+w.gj]=!!w.open});drawEdit()}return}if(e.button===0){fire=true;fireBuf=.4;clearTimeout(lpT);lpT=setTimeout(()=>{if(fire&&!editing&&!over&&!player.onBus&&!player.air)startEdit(true)},450)}if(e.button===2)ads=true});
-addEventListener('mouseup',e=>{if(e.button===0){fire=false;clearTimeout(lpT)}if(e.button===2)ads=false});
+addEventListener('mousedown',e=>{if(over)return;if(!locked){ren.domElement.requestPointerLock();return}if(editing){if(e.button===0){const c=Math.min(2,Math.max(0,Math.floor(editing.cx/90))),r=Math.min(2,Math.max(0,Math.floor(editing.cy/90)));editClick(r,c)}else if(e.button===2){editing.pend.fill(false);walls.filter(w=>w.grp===editing.grp).forEach(w=>{editing.pend[w.gi*3+w.gj]=!!w.open});drawEdit()}return}if(e.button===0){fire=true;fireBuf=.4;clearTimeout(lpT);lpT=setTimeout(()=>{if(fire&&!editing&&!over&&!player.onBus&&!player.air){startEdit(true);if(editing){editing.hold=true;editing.seen={};editing.pv=null;paintEdit()}}},450)}if(e.button===2)ads=true});
+addEventListener('mouseup',e=>{if(e.button===0){fire=false;clearTimeout(lpT);if(editing&&editing.hold)endEdit(true)}if(e.button===2)ads=false});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===ren.domElement;if(!locked&&editing)endEdit(false);msg.style.display=over?'flex':locked?'none':'flex'});
-addEventListener('mousemove',e=>{if(!locked)return;if(editing){editing.cx=Math.max(0,Math.min(269,editing.cx+e.movementX*.7));editing.cy=Math.max(0,Math.min(269,editing.cy+e.movementY*.7));drawEdit();return}const s=.0025*(cam.fov/70);player.yaw-=e.movementX*s;player.pitch=Math.max(-1.2,Math.min(1.2,player.pitch+e.movementY*s))});
+addEventListener('mousemove',e=>{if(!locked)return;if(editing){editing.cx=Math.max(0,Math.min(269,editing.cx+e.movementX*.7));editing.cy=Math.max(0,Math.min(269,editing.cy+e.movementY*.7));if(editing.hold)paintEdit();else drawEdit();return}const s=.0025*(cam.fov/70);player.yaw-=e.movementX*s;player.pitch=Math.max(-1.2,Math.min(1.2,player.pitch+e.movementY*s))});
 const $=id=>document.getElementById(id);const msg=$('msg');
 let over=false;
 
