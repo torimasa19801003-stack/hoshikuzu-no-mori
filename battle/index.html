@@ -87,7 +87,7 @@ function toggleWall(o){const m=o.mesh.material,i=obs.indexOf(o);if(o.open){o.ope
 const editRay=new THREE.Raycaster();
 let editing=null;
 const edBox=document.createElement('div');edBox.style.cssText='position:fixed;left:50%;top:50%;width:270px;height:270px;margin:-135px 0 0 -135px;display:none;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4px;z-index:50;touch-action:none';
-const edTip=document.createElement('div');edTip.style.cssText='position:fixed;left:50%;top:50%;margin-top:150px;transform:translateX(-50%);display:none;color:#fff;background:#000a;padding:6px 12px;font-size:14px;z-index:50;white-space:nowrap';edTip.style.pointerEvents='none';edTip.textContent='タッチ: マスをタップ/なぞって選択→確定ボタン / マウスで選んでクリック(青=開く。長押し中はなぞって選択→離して確定) / 1-9キーでも可 / V・Enterで確定 / 右クリックでリセット / Escで中止';
+const edTip=document.createElement('div');edTip.style.cssText='position:fixed;left:50%;top:50%;margin-top:150px;transform:translateX(-50%);display:none;color:#fff;background:#000a;padding:6px 12px;font-size:14px;z-index:50;white-space:nowrap';edTip.style.pointerEvents='none';edTip.textContent='タッチ: 編集ボタン長押し→指をなぞって選択→離して確定 / 短押しならマスをタップ→確定ボタン / マウスで選んでクリック(青=開く。長押し中はなぞって選択→離して確定) / 1-9キーでも可 / V・Enterで確定 / 右クリックでリセット / Escで中止';
 document.body.appendChild(edBox);document.body.appendChild(edTip);
 const BTN='pointer-events:auto;touch-action:none;font-size:20px;padding:16px 22px;margin:0 6px;border-radius:10px;border:2px solid #fff;color:#fff;';
 const edBtns=document.createElement('div');edBtns.style.cssText='position:fixed;left:50%;top:50%;margin-top:200px;transform:translateX(-50%);display:none;z-index:51;white-space:nowrap';
@@ -96,7 +96,10 @@ mkBtn('✔ 確定','#2a8a3a',()=>{if(editing)endEdit(true)},edBtns);
 mkBtn('↺ リセット','#555',()=>{if(editing){const cs=walls.filter(w=>w.grp===editing.grp);editing.pend.fill(false);cs.forEach(w=>{editing.pend[w.gi*3+w.gj]=!!w.open});drawEdit()}},edBtns);
 mkBtn('✕ 中止','#8a2a2a',()=>{endEdit(false)},edBtns);
 const edBtn=document.createElement('div');edBtn.textContent='✏ 編集';edBtn.style.cssText=BTN+'position:fixed;right:20px;bottom:90px;background:#2266aa;z-index:49;display:none;cursor:pointer';
-edBtn.addEventListener('touchstart',e=>{e.preventDefault();if(!editing)startEdit()},{passive:false});edBtn.addEventListener('click',()=>{if(!editing)startEdit()});
+let btnT=0,btnLong=false;
+edBtn.addEventListener('touchstart',e=>{e.preventDefault();if(editing)return;btnLong=false;clearTimeout(btnT);btnT=setTimeout(()=>{btnLong=true;startEdit();if(editing){editing.hold=true;editing.seen={};editing.pv=null;edBtn.style.display='none'}},350)},{passive:false});
+edBtn.addEventListener('touchend',e=>{e.preventDefault();clearTimeout(btnT);if(!btnLong&&!editing)startEdit()},{passive:false});
+addEventListener('touchend',()=>{if(editing&&editing.hold&&btnLong){btnLong=false;endEdit(true)}});edBtn.addEventListener('click',()=>{if(!editing)startEdit()});
 document.body.appendChild(edBtns);document.body.appendChild(edBtn);
 const edTouch=e=>{
   if(!editing)return;e.preventDefault();
