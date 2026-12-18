@@ -258,7 +258,7 @@ for(let i=0;i<30;i++){
 // weapons
 const WEAPONS={
   assault:{name:'アサルト',slot:0,color:0x44aa44,dmg:30,head:1.5,cool:.12,pellets:1,spread:.015,auto:true,len:.7,mag:30,reload:1.8},
-  shotgun:{name:'ショットガン',slot:1,color:0xdd7722,dmg:50,head:1.5,cool:.9,pellets:1,spread:.004,auto:false,len:.55,mag:5,reload:2.2},
+  shotgun:{name:'ショットガン',slot:1,color:0xdd7722,dmg:80,head:1.5,cool:.9,pellets:1,spread:.004,auto:false,len:.55,mag:5,reload:2.2},
   sniper:{name:'スナイパー',slot:2,color:0x8844cc,dmg:100,head:999,cool:1.4,pellets:1,spread:0,auto:false,len:1.0,mag:4,reload:2.5},
   assaultX:{name:'鉄腕ガルドのアサルトライフル',slot:0,color:0xffd700,dmg:48,head:1.5,cool:.09,pellets:1,spread:.01,auto:true,len:.85,special:true,mag:40,reload:1.5},
   shotgunX:{name:'紅蓮ミスティのショットガン',slot:1,color:0xff2d95,dmg:90,head:1.5,cool:.7,pellets:1,spread:.004,auto:false,len:.7,special:true,mag:6,reload:2},
@@ -498,7 +498,7 @@ function lobbyUpdate(dt){
   optPads.forEach((p,i)=>p.m.material.color.setHex(i===botOpt?0xffee33:0x886622));
   startPad.scale.setScalar(1+Math.sin(t*4)*.04);
   rankPad.material.color.setHex(rankOn?0xff3355:0x663399);zbPad.material.color.setHex(zeroB?0x33aaff:0x445566);pvPad.material.color.setHex(privM?0xff66cc:0x554455);prPad.material.color.setHex(practice?0xffcc33:0x445544);
-  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🔒 プライベート(Pキー/パッド): ${privM?'ON (ボット無し・オンラインの参加者だけで最後の1人を決める)':'OFF'}<br>🛠 編集練習(Tキー/パッド・オフライン専用): ${practice?'ON (敵なし・木材無限 / BackSpaceでロビーへ)':'OFF'}<br>🧱 ゼロビルド: ${zeroB?'ON (建築禁止)':'OFF'} (Zキーかパッドで切替${online.on?' / 開始時はホストの設定が全員に適用':''})<br>🏆 ${rankText(rankPts)}<br><span style="font-size:12px;color:#8f8">版 12/18-G (壁は1マス壊れたら全壊 / 長押しでなぞったマスが開く)</span><br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
+  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🔒 プライベート(Pキー/パッド): ${privM?'ON (ボット無し・オンラインの参加者だけで最後の1人を決める)':'OFF'}<br>🛠 編集練習(Tキー/パッド・オフライン専用): ${practice?'ON (敵なし・木材無限 / BackSpaceでロビーへ)':'OFF'}<br>🧱 ゼロビルド: ${zeroB?'ON (建築禁止)':'OFF'} (Zキーかパッドで切替${online.on?' / 開始時はホストの設定が全員に適用':''})<br>🏆 ${rankText(rankPts)}<br><span style="font-size:12px;color:#8f8">版 12/18-H (壁は1マス壊れたら全壊 / 長押しでなぞったマスが開く)</span><br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
   cam.position.set(lp.x,1.7,lp.z);cam.rotation.set(-player.pitch,player.yaw,0,'YXZ');cam.updateMatrixWorld();
   ren.render(lobbyScene,cam);
 }
@@ -516,10 +516,10 @@ function build(type){
 let botBN=0;
 function botBuilds(b,dt,tgt,dist){
   if(b.boss||zeroB)return;
-  if(b.wood===undefined)b.wood=300;b.wood=Math.min(300,b.wood+4*dt);b.bt=(b.bt||0)-dt;
-  if(b.bt>0||dist>45||obs.length>700||(dist<4&&!b.boss))return;
-  const high=tgt.pos.y-b.pos.y>2;const type=high&&b.wood>=20?'stairs':'wall';
-  b.wood-=type==='stairs'?20:10;b.bt=high?1.2:R(1.2,2.8);
+  if(b.wood===undefined)b.wood=300;b.wood=Math.min(500,b.wood+10*dt);b.bt=(b.bt||0)-dt;
+  if(b.bt>0||dist>50||obs.length>1000)return;
+  const high=b.pos.y<tgt.pos.y+5&&b.pos.y<30&&dist<35;const type=high&&b.wood>=20?'stairs':'wall';
+  b.wood-=type==='stairs'?20:10;b.bt=high?.9:R(.6,1.4);
   const id='k'+(botBN++);buildAt(type,b.pos,b.yaw,id,true);
   if(online.on)netSend({t:'b',ty:type,x:b.pos.x,y:b.pos.y,z:b.pos.z,yw:b.yaw,id,sm:1});
 }
@@ -530,21 +530,21 @@ function buildAt(type,pos,yaw,id,simple){
   if(type==='wall'&&!simple){
     const cw=5/3,ch=4/3,cs=Math.abs(Math.cos(yaw)),sn=Math.abs(Math.sin(yaw)),dx=Math.cos(yaw),dz=-Math.sin(yaw);
     for(let i=0;i<3;i++)for(let j=0;j<3;j++){
-      const c=addBox(cw,ch,.4,p.x+dx*(i-1)*cw,pos.y+ch*(j+.5),p.z+dz*(i-1)*cw,0xc9a66b,{hp:150});c.id=id+'c'+i+j;c.grp=id;c.gi=i;c.gj=j;walls.push(c);
+      const c=addBox(cw,ch,.4,p.x+dx*(i-1)*cw,pos.y+ch*(j+.5),p.z+dz*(i-1)*cw,0xc9a66b,{hp:600});c.id=id+'c'+i+j;c.grp=id;c.gi=i;c.gj=j;walls.push(c);
       c.mesh.rotation.y=yaw;c.rot=yaw;c.hw=cw/2*cs+.2*sn;c.hd=cw/2*sn+.2*cs;
     }
   }
-  else if(type==='wall'){o=addBox(5,4,.4,p.x,pos.y+2,p.z,0xc9a66b,{hp:150});o.id=id;
+  else if(type==='wall'){o=addBox(5,4,.4,p.x,pos.y+2,p.z,0xc9a66b,{hp:600});o.id=id;
     o.mesh.rotation.y=yaw;o.rot=yaw;o.hw=2.5*Math.abs(Math.cos(yaw))+.2*Math.abs(Math.sin(yaw));o.hd=2.5*Math.abs(Math.sin(yaw))+.2*Math.abs(Math.cos(yaw));}
   else if(type==='stairs'){
     const ax=Math.abs(f.x)>Math.abs(f.z);const sx=ax?Math.sign(f.x):0,sz=ax?0:Math.sign(f.z);
     const y0=pos.y,bx=pos.x+sx*1.2,bz=pos.z+sz*1.2;
     for(let i=0;i<8;i++){
       const top=y0+.5*(i+1),h=top-(y0-.4);
-      addBox(ax?.8:3,h,ax?3:.8,bx+sx*.8*i,y0-.4+h/2,bz+sz*.8*i,0xb08d57,{hp:150}).id=id+'s'+i;
+      addBox(ax?.8:3,h,ax?3:.8,bx+sx*.8*i,y0-.4+h/2,bz+sz*.8*i,0xb08d57,{hp:600}).id=id+'s'+i;
     }
   }
-  else{o=addBox(5,.4,5,p.x,pos.y-.2,p.z,0xb08d57,{hp:150});o.id=id}
+  else{o=addBox(5,.4,5,p.x,pos.y-.2,p.z,0xb08d57,{hp:600});o.id=id}
 }
 
 // collision helpers
