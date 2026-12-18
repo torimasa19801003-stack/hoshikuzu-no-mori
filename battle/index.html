@@ -19,7 +19,7 @@ html,body{margin:0;overflow:hidden;background:#000;font-family:sans-serif;color:
 <div id="msg"><h1>MINI BATTLE ROYALE</h1>
 <div>クリックで開始<br>WASD:移動 / Shift:ダッシュ / Space:ジャンプ(バスでは降下) / マウス:視点 / 左クリック:撃つ / 1,2,3:武器切替<br>
 落ちている武器(アサルト・ショットガン・スナイパー)を拾おう / 右クリック:照準 / C:しゃがみ / Shift+C:スライディング / 水色のパッド:ジャンプパッド
-Q:壁 E:階段 R:床 F:撃つ / G:リロード (木材を消費。木を撃つと木材が手に入る)<br>最後の1人まで生き残れ!ストームに注意</div></div>
+Q:壁 E:階段 R:床 V:壁を編集(ドアを開閉) F:撃つ / G:リロード (木材を消費。木を撃つと木材が手に入る)<br>最後の1人まで生き残れ!ストームに注意</div></div>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -74,7 +74,7 @@ const ground=new THREE.Mesh(groundGeo,new THREE.MeshLambertMaterial({color:0x4c8
 ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 
 // obstacles: {mesh, min/max box, hp, tree}
-const obs=[];
+const obs=[],walls=[];
 function addBox(w,h,d,x,y,z,color,opts={}){
   const geo=new THREE.BoxGeometry(w,h,d);
   if(opts.map)boxUV(geo,w,h,d,opts.tile||4);
@@ -82,7 +82,10 @@ function addBox(w,h,d,x,y,z,color,opts={}){
   m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;scene.add(m);
   const o=Object.assign({mesh:m,hw:w/2,hh:h/2,hd:d/2,hp:Infinity},opts);obs.push(o);return o;
 }
-function removeObs(o){scene.remove(o.mesh);obs.splice(obs.indexOf(o),1)}
+function removeObs(o){scene.remove(o.mesh);const i=obs.indexOf(o);if(i>=0)obs.splice(i,1);const j=walls.indexOf(o);if(j>=0)walls.splice(j,1)}
+function toggleWall(o){const m=o.mesh.material,i=obs.indexOf(o);if(o.open){o.open=false;if(i<0)obs.push(o);m.transparent=false;m.opacity=1;m.color.setHex(0xc9a66b)}else{o.open=true;if(i>=0)obs.splice(i,1);m.transparent=true;m.opacity=.25;m.color.setHex(0x66ccff)}}
+const editRay=new THREE.Raycaster();
+function editWall(){if(zeroB&&false)return;editRay.setFromCamera(new THREE.Vector2(0,0),cam);editRay.far=14;const hit=editRay.intersectObjects(walls.map(w=>w.mesh),false)[0];if(!hit){feed('編集: 壁にエイムして V');return}const o=walls.find(w=>w.mesh===hit.object);if(!o)return;toggleWall(o);feed(o.open?'壁を開けた(ドア)':'壁を閉じた');if(online.on)netSend({t:'ed',id:o.id})}
 // buildings
 const winGeo=new THREE.BoxGeometry(1.6,1.8,.12),winMat=new THREE.MeshLambertMaterial({color:0x7fb3d6,emissive:0x16303f});
 const frameGeo=new THREE.BoxGeometry(1.9,2.1,.1),frameMat=new THREE.MeshLambertMaterial({color:0xf2f2f2});
@@ -323,7 +326,7 @@ addEventListener('keydown',e=>{keys[e.code]=true;if(e.ctrlKey&&e.code==='KeyK'){
   if(e.code==='Digit1')selectSlot(0);if(e.code==='Digit2')selectSlot(1);if(e.code==='Digit3')selectSlot(2);
   if(e.code==='KeyF'){fire=true;fireBuf=.4}if(e.code==='KeyG')startReload();if(e.code==='Digit4'&&!player.onBus)useMed();if(e.code==='Digit5'&&!player.onBus)useBoost();
   if(player.onBus||player.air)return;
-  if(e.code==='KeyQ')build('wall');if(e.code==='KeyE')build('stairs');if(e.code==='KeyR')build('floor');
+  if(e.code==='KeyV')editWall();if(e.code==='KeyQ')build('wall');if(e.code==='KeyE')build('stairs');if(e.code==='KeyR')build('floor');
   if(e.code==='KeyC'&&keys.ShiftLeft&&player.ground&&player.slide<=0&&(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD))player.slide=.8;});
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyF')fire=false});
 addEventListener('mousedown',e=>{if(over)return;if(!locked){ren.domElement.requestPointerLock();return}if(e.button===0){fire=true;fireBuf=.4}if(e.button===2)ads=true});
@@ -447,7 +450,7 @@ function buildAt(type,pos,yaw,id){
   const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
   const p=pos.clone().addScaledVector(f,3.5);
   let o;
-  if(type==='wall'){o=addBox(5,4,.4,p.x,pos.y+2,p.z,0xc9a66b,{hp:150});o.id=id;
+  if(type==='wall'){o=addBox(5,4,.4,p.x,pos.y+2,p.z,0xc9a66b,{hp:150});o.id=id;walls.push(o);
     o.mesh.rotation.y=yaw;o.rot=yaw;o.hw=2.5*Math.abs(Math.cos(yaw))+.2*Math.abs(Math.sin(yaw));o.hd=2.5*Math.abs(Math.sin(yaw))+.2*Math.abs(Math.cos(yaw));}
   else if(type==='stairs'){
     const ax=Math.abs(f.x)>Math.abs(f.z);const sx=ax?Math.sign(f.x):0,sz=ax?0:Math.sign(f.z);
@@ -860,6 +863,7 @@ function netHandle(m){
   else if(m.t==='wd')spawnWood(m.x,m.y,m.z);
   else if(m.t==='rk')fireRocket(new THREE.Vector3(...m.a),new THREE.Vector3(...m.d),null,0,true);
   else if(m.t==='sh')addTracer(new THREE.Vector3(...m.a),new THREE.Vector3(...m.b));
+  else if(m.t==='ed'){const o=walls.find(o=>o.id===m.id);if(o)toggleWall(o)}
   else if(m.t==='oh'){const o=obs.find(o=>o.id===m.id);if(o)hurtObs(o,m.d)}
   else if(m.t==='b')buildAt(m.ty,new THREE.Vector3(m.x,m.y,m.z),m.yw,m.id);
   else if(m.t==='pk'){const i=pickups.findIndex(p=>p.id===m.id);if(i>=0){scene.remove(pickups[i].mesh);pickups.splice(i,1)}}
