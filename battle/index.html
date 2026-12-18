@@ -88,7 +88,7 @@ function setLook(c,open,edit){const m=c.mesh.material;if(edit){m.transparent=tru
 const editRay=new THREE.Raycaster();
 let editing=null;
 const edBox=document.createElement('div');edBox.style.cssText='position:fixed;left:50%;top:50%;width:270px;height:270px;margin:-135px 0 0 -135px;display:none;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4px;z-index:50;touch-action:none';
-const edTip=document.createElement('div');edTip.style.cssText='position:fixed;left:50%;top:50%;margin-top:150px;transform:translateX(-50%);display:none;color:#fff;background:#000a;padding:6px 12px;font-size:14px;z-index:50;white-space:nowrap';edTip.style.pointerEvents='none';edTip.textContent='編集は4種類だけ: 1上半分 / 2右半分 / 3左半分 / 4窓 (キーかボタン) → V・Enterか確定ボタンで確定 / 右クリックでリセット / Escで中止';
+const edTip=document.createElement('div');edTip.style.cssText='position:fixed;left:50%;top:50%;margin-top:150px;transform:translateX(-50%);display:none;color:#fff;background:#000a;padding:6px 12px;font-size:14px;z-index:50;white-space:nowrap';edTip.style.pointerEvents='none';edTip.textContent='確定できる形は4種類だけ(上半分・右半分・左半分・窓。それ以外は元に戻る): 1〜4キーかボタンで一発選択 / マスをクリック・なぞって選んでもOK → V・Enterか確定ボタンで確定 / 右クリックでリセット / Escで中止';
 document.body.appendChild(edBox);document.body.appendChild(edTip);
 const BTN='pointer-events:auto;touch-action:none;font-size:20px;padding:16px 22px;margin:0 6px;border-radius:10px;border:2px solid #fff;color:#fff;';
 const edBtns=document.createElement('div');edBtns.style.cssText='position:fixed;left:50%;top:50%;margin-top:200px;transform:translateX(-50%);display:none;z-index:51;white-space:nowrap';
@@ -143,6 +143,11 @@ function startEdit(strict){
 function endEdit(apply){
   if(editing)for(const c of walls.filter(w=>w.grp===editing.grp))setLook(c,c.open,false);
   if(editing&&apply){
+    const g=(r,c)=>editing.pend[(editing.flip?2-c:c)*3+(2-r)];
+    const ok=[(r,c)=>false,(r,c)=>r<=1,(r,c)=>c>=1,(r,c)=>c<=1,(r,c)=>r===1&&c===1].some(f=>{for(let r=0;r<3;r++)for(let c=0;c<3;c++)if(!!g(r,c)!==f(r,c))return false;return true});
+    if(!ok){feed('その形は不可: 上半分・右半分・左半分・窓だけ。元に戻しました');apply=false}
+  }
+  if(editing&&apply){
     for(const c of walls.filter(w=>w.grp===editing.grp)){
       if(!!c.open!==editing.pend[c.gi*3+c.gj]){toggleWall(c);if(online.on)netSend({t:'ed',id:c.id})}
     }
@@ -151,8 +156,8 @@ function endEdit(apply){
   editing=null;drawEdit();
 }
 function paintEdit(){paintAt(Math.min(2,Math.max(0,Math.floor(editing.cy/90))),Math.min(2,Math.max(0,Math.floor(editing.cx/90))))}
-function paintAt(r,c){return;const k=r*3+c;if(editing.seen[k])return;editing.seen[k]=1;const i=editing.flip?2-c:c,j=2-r,idx=i*3+j;if(editing.pv===null)editing.pv=true;editing.pend[idx]=editing.pv;drawEdit()}
-function editClick(r,c){return;const i=editing.flip?2-c:c,j=2-r;editing.pend[i*3+j]=!editing.pend[i*3+j];drawEdit()}
+function paintAt(r,c){const k=r*3+c;if(editing.seen[k])return;editing.seen[k]=1;const i=editing.flip?2-c:c,j=2-r,idx=i*3+j;if(editing.pv===null)editing.pv=true;editing.pend[idx]=editing.pv;drawEdit()}
+function editClick(r,c){const i=editing.flip?2-c:c,j=2-r;editing.pend[i*3+j]=!editing.pend[i*3+j];drawEdit()}
 // buildings
 const winGeo=new THREE.BoxGeometry(1.6,1.8,.12),winMat=new THREE.MeshLambertMaterial({color:0x7fb3d6,emissive:0x16303f});
 const frameGeo=new THREE.BoxGeometry(1.9,2.1,.1),frameMat=new THREE.MeshLambertMaterial({color:0xf2f2f2});
@@ -493,7 +498,7 @@ function lobbyUpdate(dt){
   optPads.forEach((p,i)=>p.m.material.color.setHex(i===botOpt?0xffee33:0x886622));
   startPad.scale.setScalar(1+Math.sin(t*4)*.04);
   rankPad.material.color.setHex(rankOn?0xff3355:0x663399);zbPad.material.color.setHex(zeroB?0x33aaff:0x445566);pvPad.material.color.setHex(privM?0xff66cc:0x554455);prPad.material.color.setHex(practice?0xffcc33:0x445544);
-  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🔒 プライベート(Pキー/パッド): ${privM?'ON (ボット無し・オンラインの参加者だけで最後の1人を決める)':'OFF'}<br>🛠 編集練習(Tキー/パッド・オフライン専用): ${practice?'ON (敵なし・木材無限 / BackSpaceでロビーへ)':'OFF'}<br>🧱 ゼロビルド: ${zeroB?'ON (建築禁止)':'OFF'} (Zキーかパッドで切替${online.on?' / 開始時はホストの設定が全員に適用':''})<br>🏆 ${rankText(rankPts)}<br><span style="font-size:12px;color:#8f8">版 12/18-F (壁は1マス壊れたら全壊 / 長押しでなぞったマスが開く)</span><br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
+  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🔒 プライベート(Pキー/パッド): ${privM?'ON (ボット無し・オンラインの参加者だけで最後の1人を決める)':'OFF'}<br>🛠 編集練習(Tキー/パッド・オフライン専用): ${practice?'ON (敵なし・木材無限 / BackSpaceでロビーへ)':'OFF'}<br>🧱 ゼロビルド: ${zeroB?'ON (建築禁止)':'OFF'} (Zキーかパッドで切替${online.on?' / 開始時はホストの設定が全員に適用':''})<br>🏆 ${rankText(rankPts)}<br><span style="font-size:12px;color:#8f8">版 12/18-G (壁は1マス壊れたら全壊 / 長押しでなぞったマスが開く)</span><br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
   cam.position.set(lp.x,1.7,lp.z);cam.rotation.set(-player.pitch,player.yaw,0,'YXZ');cam.updateMatrixWorld();
   ren.render(lobbyScene,cam);
 }
