@@ -84,6 +84,7 @@ function addBox(w,h,d,x,y,z,color,opts={}){
 }
 function removeObs(o){if(o.grp&&!o.gone){for(const w of walls.filter(w=>w.grp===o.grp&&w!==o)){w.gone=1;removeObs(w)}}scene.remove(o.mesh);const i=obs.indexOf(o);if(i>=0)obs.splice(i,1);const j=walls.indexOf(o);if(j>=0)walls.splice(j,1)}
 function toggleWall(o){const m=o.mesh.material,i=obs.indexOf(o);if(o.open){o.open=false;if(i<0)obs.push(o);m.transparent=false;m.opacity=1;m.color.setHex(0xc9a66b);o.mesh.visible=true}else{o.open=true;if(i>=0)obs.splice(i,1);m.transparent=true;m.opacity=.25;m.color.setHex(0x66ccff);o.mesh.visible=false}}
+function setLook(c,open,edit){const m=c.mesh.material;if(edit){m.transparent=true;m.opacity=open?.12:.4;m.color.setHex(open?0x66ccff:0xc9a66b);c.mesh.visible=true}else if(open){c.mesh.visible=false}else{m.transparent=false;m.opacity=1;m.color.setHex(0xc9a66b);c.mesh.visible=true}}
 const editRay=new THREE.Raycaster();
 let editing=null;
 const edBox=document.createElement('div');edBox.style.cssText='position:fixed;left:50%;top:50%;width:270px;height:270px;margin:-135px 0 0 -135px;display:none;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4px;z-index:50;touch-action:none';
@@ -116,9 +117,9 @@ function drawEdit(){
   let h='';
   for(let r=0;r<3;r++)for(let c=0;c<3;c++){
     const i=editing.flip?2-c:c,j=2-r,open=editing.pend[i*3+j],hov=r===hr&&c===hc;
-    h+=`<div style="background:${open?'rgba(80,200,255,.65)':'rgba(200,160,100,.55)'};border:3px solid ${hov?'#ff0':'#fff8'};box-sizing:border-box;color:#fff;font-size:13px;padding:2px">${r*3+c+1}</div>`;
+    h+=`<div style="background:${open?'rgba(80,200,255,.35)':'rgba(200,160,100,.2)'};border:3px solid ${hov?'#ff0':'#fff8'};box-sizing:border-box;color:#fff;font-size:13px;padding:2px">${r*3+c+1}</div>`;
   }
-  edBox.innerHTML=h;
+  edBox.innerHTML=h;for(const c of walls)if(c.grp===editing.grp)setLook(c,editing.pend[c.gi*3+c.gj],true);
 }
 function startEdit(strict){
   cam.updateMatrixWorld(true);walls.forEach(w=>w.mesh.updateMatrixWorld(true));
@@ -134,6 +135,7 @@ function startEdit(strict){
   editing={grp:o.grp,pend,cx:135,cy:135,flip:dot<0};fire=false;drawEdit();
 }
 function endEdit(apply){
+  if(editing)for(const c of walls.filter(w=>w.grp===editing.grp))setLook(c,c.open,false);
   if(editing&&apply){
     for(const c of walls.filter(w=>w.grp===editing.grp)){
       if(!!c.open!==editing.pend[c.gi*3+c.gj]){toggleWall(c);if(online.on)netSend({t:'ed',id:c.id})}
@@ -389,10 +391,10 @@ addEventListener('keydown',e=>{keys[e.code]=true;if(e.ctrlKey&&e.code==='KeyK'){
   if(e.code==='KeyV')startEdit();if(e.code==='KeyQ')build('wall');if(e.code==='KeyE')build('stairs');if(e.code==='KeyR')build('floor');
   if(e.code==='KeyC'&&keys.ShiftLeft&&player.ground&&player.slide<=0&&(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD))player.slide=.8;});
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyF')fire=false});
-addEventListener('mousedown',e=>{if(over)return;if(!locked){ren.domElement.requestPointerLock();return}if(editing){if(e.button===0){const c=Math.min(2,Math.max(0,Math.floor(editing.cx/90))),r=Math.min(2,Math.max(0,Math.floor(editing.cy/90)));editClick(r,c)}else if(e.button===2){editing.pend.fill(false);walls.filter(w=>w.grp===editing.grp).forEach(w=>{editing.pend[w.gi*3+w.gj]=!!w.open});drawEdit()}return}if(e.button===0){fire=true;fireBuf=.4;clearTimeout(lpT);lpT=setTimeout(()=>{if(fire&&!editing&&!over&&!player.onBus&&!player.air){startEdit(true);if(editing){editing.hold=true;editing.seen={};editing.pv=null;paintEdit()}}},450)}if(e.button===2)ads=true});
-addEventListener('mouseup',e=>{if(e.button===0){fire=false;clearTimeout(lpT);if(editing&&editing.hold)endEdit(true)}if(e.button===2)ads=false});
+addEventListener('mousedown',e=>{if(over)return;if(!locked){ren.domElement.requestPointerLock();return}if(editing){if(e.button===0){const c=Math.min(2,Math.max(0,Math.floor(editing.cx/90))),r=Math.min(2,Math.max(0,Math.floor(editing.cy/90)));editClick(r,c);editing.drag=true;editing.seen={};editing.seen[r*3+c]=1;editing.pv=editing.pend[(editing.flip?2-c:c)*3+(2-r)]}else if(e.button===2){editing.pend.fill(false);walls.filter(w=>w.grp===editing.grp).forEach(w=>{editing.pend[w.gi*3+w.gj]=!!w.open});drawEdit()}return}if(e.button===0){fire=true;fireBuf=.4;clearTimeout(lpT);lpT=setTimeout(()=>{if(fire&&!editing&&!over&&!player.onBus&&!player.air){startEdit(true);if(editing){editing.hold=true;editing.seen={};editing.pv=null;paintEdit()}}},450)}if(e.button===2)ads=true});
+addEventListener('mouseup',e=>{if(e.button===0){if(editing)editing.drag=false;fire=false;clearTimeout(lpT);if(editing&&editing.hold)endEdit(true)}if(e.button===2)ads=false});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===ren.domElement;if(!locked&&editing)endEdit(false);msg.style.display=over?'flex':locked?'none':'flex'});
-addEventListener('mousemove',e=>{if(!locked)return;if(editing){editing.cx=Math.max(0,Math.min(269,editing.cx+e.movementX*.7));editing.cy=Math.max(0,Math.min(269,editing.cy+e.movementY*.7));if(editing.hold)paintEdit();else drawEdit();return}const s=.0025*(cam.fov/70);player.yaw-=e.movementX*s;player.pitch=Math.max(-1.2,Math.min(1.2,player.pitch+e.movementY*s))});
+addEventListener('mousemove',e=>{if(!locked)return;if(editing){editing.cx=Math.max(0,Math.min(269,editing.cx+e.movementX*.7));editing.cy=Math.max(0,Math.min(269,editing.cy+e.movementY*.7));if(editing.hold||editing.drag)paintEdit();else drawEdit();return}const s=.0025*(cam.fov/70);player.yaw-=e.movementX*s;player.pitch=Math.max(-1.2,Math.min(1.2,player.pitch+e.movementY*s))});
 const $=id=>document.getElementById(id);const msg=$('msg');
 let over=false;
 
@@ -485,7 +487,7 @@ function lobbyUpdate(dt){
   optPads.forEach((p,i)=>p.m.material.color.setHex(i===botOpt?0xffee33:0x886622));
   startPad.scale.setScalar(1+Math.sin(t*4)*.04);
   rankPad.material.color.setHex(rankOn?0xff3355:0x663399);zbPad.material.color.setHex(zeroB?0x33aaff:0x445566);pvPad.material.color.setHex(privM?0xff66cc:0x554455);prPad.material.color.setHex(practice?0xffcc33:0x445544);
-  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🔒 プライベート(Pキー/パッド): ${privM?'ON (ボット無し・オンラインの参加者だけで最後の1人を決める)':'OFF'}<br>🛠 編集練習(Tキー/パッド・オフライン専用): ${practice?'ON (敵なし・木材無限 / BackSpaceでロビーへ)':'OFF'}<br>🧱 ゼロビルド: ${zeroB?'ON (建築禁止)':'OFF'} (Zキーかパッドで切替${online.on?' / 開始時はホストの設定が全員に適用':''})<br>🏆 ${rankText(rankPts)}<br><span style="font-size:12px;color:#8f8">版 12/18-C (壁は1マス壊れたら全壊 / 長押しでなぞったマスが開く)</span><br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
+  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🔒 プライベート(Pキー/パッド): ${privM?'ON (ボット無し・オンラインの参加者だけで最後の1人を決める)':'OFF'}<br>🛠 編集練習(Tキー/パッド・オフライン専用): ${practice?'ON (敵なし・木材無限 / BackSpaceでロビーへ)':'OFF'}<br>🧱 ゼロビルド: ${zeroB?'ON (建築禁止)':'OFF'} (Zキーかパッドで切替${online.on?' / 開始時はホストの設定が全員に適用':''})<br>🏆 ${rankText(rankPts)}<br><span style="font-size:12px;color:#8f8">版 12/18-D (壁は1マス壊れたら全壊 / 長押しでなぞったマスが開く)</span><br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
   cam.position.set(lp.x,1.7,lp.z);cam.rotation.set(-player.pitch,player.yaw,0,'YXZ');cam.updateMatrixWorld();
   ren.render(lobbyScene,cam);
 }
