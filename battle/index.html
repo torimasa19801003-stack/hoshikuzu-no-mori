@@ -498,7 +498,7 @@ function lobbyUpdate(dt){
   optPads.forEach((p,i)=>p.m.material.color.setHex(i===botOpt?0xffee33:0x886622));
   startPad.scale.setScalar(1+Math.sin(t*4)*.04);
   rankPad.material.color.setHex(rankOn?0xff3355:0x663399);zbPad.material.color.setHex(zeroB?0x33aaff:0x445566);pvPad.material.color.setHex(privM?0xff66cc:0x554455);prPad.material.color.setHex(practice?0xffcc33:0x445544);
-  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🔒 プライベート(Pキー/パッド): ${privM?'ON (ボット無し・オンラインの参加者だけで最後の1人を決める)':'OFF'}<br>🛠 編集練習(Tキー/パッド・オフライン専用): ${practice?'ON (敵なし・木材無限 / BackSpaceでロビーへ)':'OFF'}<br>🧱 ゼロビルド: ${zeroB?'ON (建築禁止)':'OFF'} (Zキーかパッドで切替${online.on?' / 開始時はホストの設定が全員に適用':''})<br>🏆 ${rankText(rankPts)}<br><span style="font-size:12px;color:#8f8">版 12/18-H (壁は1マス壊れたら全壊 / 長押しでなぞったマスが開く)</span><br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
+  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🔒 プライベート(Pキー/パッド): ${privM?'ON (ボット無し・オンラインの参加者だけで最後の1人を決める)':'OFF'}<br>🛠 編集練習(Tキー/パッド・オフライン専用): ${practice?'ON (敵なし・木材無限 / BackSpaceでロビーへ)':'OFF'}<br>🧱 ゼロビルド: ${zeroB?'ON (建築禁止)':'OFF'} (Zキーかパッドで切替${online.on?' / 開始時はホストの設定が全員に適用':''})<br>🏆 ${rankText(rankPts)}<br><span style="font-size:12px;color:#8f8">版 12/18-I (壁は1マス壊れたら全壊 / 長押しでなぞったマスが開く)</span><br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
   cam.position.set(lp.x,1.7,lp.z);cam.rotation.set(-player.pitch,player.yaw,0,'YXZ');cam.updateMatrixWorld();
   ren.render(lobbyScene,cam);
 }
@@ -518,7 +518,7 @@ function botBuilds(b,dt,tgt,dist){
   if(b.boss||zeroB)return;
   if(b.wood===undefined)b.wood=300;b.wood=Math.min(500,b.wood+10*dt);b.bt=(b.bt||0)-dt;
   if(b.bt>0||dist>50||obs.length>1000)return;
-  const high=b.pos.y<tgt.pos.y+5&&b.pos.y<30&&dist<35;const type=high&&b.wood>=20?'stairs':'wall';
+  const high=b.pos.y<tgt.pos.y+5&&b.pos.y<30&&dist<35;const hg=!high&&b.pos.y>=tgt.pos.y+3;if(hg)b.hc=(b.hc||0)+1;const type=high&&b.wood>=20?'stairs':hg&&b.hc%3===0?'floor':'wall';
   b.wood-=type==='stairs'?20:10;b.bt=high?.9:R(.6,1.4);
   const id='k'+(botBN++);buildAt(type,b.pos,b.yaw,id,true);
   if(online.on)netSend({t:'b',ty:type,x:b.pos.x,y:b.pos.y,z:b.pos.z,yw:b.yaw,id,sm:1});
