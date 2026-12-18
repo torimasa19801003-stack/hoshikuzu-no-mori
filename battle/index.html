@@ -498,7 +498,7 @@ function lobbyUpdate(dt){
   optPads.forEach((p,i)=>p.m.material.color.setHex(i===botOpt?0xffee33:0x886622));
   startPad.scale.setScalar(1+Math.sin(t*4)*.04);
   rankPad.material.color.setHex(rankOn?0xff3355:0x663399);zbPad.material.color.setHex(zeroB?0x33aaff:0x445566);pvPad.material.color.setHex(privM?0xff66cc:0x554455);prPad.material.color.setHex(practice?0xffcc33:0x445544);
-  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🔒 プライベート(Pキー/パッド): ${privM?'ON (ボット無し・オンラインの参加者だけで最後の1人を決める)':'OFF'}<br>🛠 編集練習(Tキー/パッド・オフライン専用): ${practice?'ON (敵なし・木材無限 / BackSpaceでロビーへ)':'OFF'}<br>🧱 ゼロビルド: ${zeroB?'ON (建築禁止)':'OFF'} (Zキーかパッドで切替${online.on?' / 開始時はホストの設定が全員に適用':''})<br>🏆 ${rankText(rankPts)}<br><span style="font-size:12px;color:#8f8">版 12/18-M (壁は1マス壊れたら全壊 / 長押しでなぞったマスが開く)</span><br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
+  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🔒 プライベート(Pキー/パッド): ${privM?'ON (ボット無し・オンラインの参加者だけで最後の1人を決める)':'OFF'}<br>🛠 編集練習(Tキー/パッド・オフライン専用): ${practice?'ON (敵なし・木材無限 / BackSpaceでロビーへ)':'OFF'}<br>🧱 ゼロビルド: ${zeroB?'ON (建築禁止)':'OFF'} (Zキーかパッドで切替${online.on?' / 開始時はホストの設定が全員に適用':''})<br>🏆 ${rankText(rankPts)}<br><span style="font-size:12px;color:#8f8">版 12/18-N (壁は1マス壊れたら全壊 / 長押しでなぞったマスが開く)</span><br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
   cam.position.set(lp.x,1.7,lp.z);cam.rotation.set(-player.pitch,player.yaw,0,'YXZ');cam.updateMatrixWorld();
   ren.render(lobbyScene,cam);
 }
@@ -578,29 +578,35 @@ function pushOut(ent){
     if(px>0&&pz>0){if(px<pz)ent.pos.x+=Math.sign(dx||1)*px;else ent.pos.z+=Math.sign(dz||1)*pz}
   }
 }
-let AC=null,NB=null,sndN=0,sndT=0;
-function ac(){
-  if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();const n=AC.sampleRate*.5,bf=AC.createBuffer(1,n,AC.sampleRate),d=bf.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;NB=bf}catch(e){}}
-  if(AC&&AC.state==='suspended')AC.resume();return AC;
-}
-['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,ac,{passive:true}));
+const sndEv=[],sndCv=document.createElement('canvas');
+sndCv.style.cssText='position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:5';
+document.body.appendChild(sndCv);
 function sndAt(pos,kind,heavy){
-  if(typeof player==='undefined'||!ac()||!NB)return;
-  const now=AC.currentTime;if(now!==sndT){sndT=now;}
-  const d=pos?pos.distanceTo(player.pos):0,range=kind==='gun'?90:22;
-  if(d>range)return;
-  const v=Math.pow(1-d/range,1.5)*(kind==='gun'?.5:.35);if(v<.01)return;
-  if(AC.currentTime-(sndAt.last||0)<.012&&kind==='gun')return;
-  sndAt.last=AC.currentTime;
-  const s=AC.createBufferSource();s.buffer=NB;s.playbackRate.value=kind==='gun'?(heavy?.6:1):.5+Math.random()*.2;
-  const f=AC.createBiquadFilter(),g=AC.createGain();
-  if(kind==='gun'){f.type='lowpass';f.frequency.value=heavy?1400:2600;g.gain.setValueAtTime(v,now);g.gain.exponentialRampToValueAtTime(.001,now+(heavy?.28:.15))}
-  else{f.type='lowpass';f.frequency.value=380;g.gain.setValueAtTime(v,now);g.gain.exponentialRampToValueAtTime(.001,now+.09)}
-  let node=g;
-  if(pos&&AC.createStereoPanner&&d>.5){const pn=AC.createStereoPanner();const dx=pos.x-player.pos.x,dz=pos.z-player.pos.z;pn.pan.value=Math.max(-1,Math.min(1,(dx*Math.cos(player.yaw)-dz*Math.sin(player.yaw))/Math.max(d,1)));g.connect(pn);pn.connect(AC.destination)}else g.connect(AC.destination);
-  s.connect(f);f.connect(g);s.start(now,Math.random()*.3,kind==='gun'?(heavy?.3:.18):.1);
+  if(!pos||typeof player==='undefined'||phase!=='battle'||!player.alive)return;
+  const d=pos.distanceTo(player.pos),range=kind==='gun'?90:22;
+  if(d>range||d<.6||sndEv.length>40)return;
+  sndEv.push({x:pos.x,z:pos.z,k:kind,h:heavy,t:0,v:Math.pow(1-d/range,.6)});
 }
-function physics(e,dt,move,jump,speed){
+(function drawSnd(){
+  requestAnimationFrame(drawSnd);
+  const c=sndCv,w=innerWidth,h=innerHeight;if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+  const g=c.getContext('2d');g.clearRect(0,0,w,h);
+  if(!sndEv.length||typeof player==='undefined')return;
+  const now=performance.now();
+  for(let i=sndEv.length-1;i>=0;i--){
+    const e=sndEv[i];if(!e.t0)e.t0=now;const age=(now-e.t0)/1000,life=e.k==='gun'?1:.7;
+    if(age>life){sndEv.splice(i,1);continue}
+    const dx=e.x-player.pos.x,dz=e.z-player.pos.z,l=Math.hypot(dx,dz)||1,cy=Math.cos(player.yaw),sy=Math.sin(player.yaw);
+    const rx=(dx*cy-dz*sy)/l,fy=-(dx*sy+dz*cy)/l;
+    const ang=Math.atan2(rx,fy),R0=Math.min(w,h)*.2+age*14;
+    g.save();g.translate(w/2+Math.sin(ang)*R0,h/2-Math.cos(ang)*R0);g.rotate(ang);
+    g.globalAlpha=(1-age/life)*(.4+.6*e.v);
+    const sz=(e.k==='gun'?16:10)*(.7+.5*e.v);
+    g.fillStyle=e.k==='gun'?'#ff4433':'#ffffff';
+    g.beginPath();g.moveTo(0,-sz);g.lineTo(sz*.8,sz*.6);g.lineTo(0,sz*.2);g.lineTo(-sz*.8,sz*.6);g.closePath();g.fill();
+    g.restore();
+  }
+})();function physics(e,dt,move,jump,speed){
   if(e.ground&&!e.onBus&&!e.air){e.stp=(e.stp||0)+Math.hypot(e.vel.x,e.vel.z)*dt;if(e.stp>2.1){e.stp=0;sndAt(e.pos,'step')}}
   e.vel.x=move.x*speed;e.vel.z=move.z*speed;
   e.pos.x+=e.vel.x*dt;e.pos.z+=e.vel.z*dt;
