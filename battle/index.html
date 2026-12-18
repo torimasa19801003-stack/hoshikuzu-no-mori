@@ -19,7 +19,7 @@ html,body{margin:0;overflow:hidden;background:#000;font-family:sans-serif;color:
 <div id="msg"><h1>MINI BATTLE ROYALE</h1>
 <div>クリックで開始<br>WASD:移動 / Shift:ダッシュ / Space:ジャンプ(バスでは降下) / マウス:視点 / 左クリック:撃つ / 1,2,3:武器切替<br>
 落ちている武器(アサルト・ショットガン・スナイパー)を拾おう / 右クリック:照準 / C:しゃがみ / Shift+C:スライディング / 水色のパッド:ジャンプパッド
-Q:壁 E:階段 R:床 V:壁を編集(ドアを開閉) F:撃つ / G:リロード (木材を消費。木を撃つと木材が手に入る)<br>最後の1人まで生き残れ!ストームに注意</div></div>
+Q:壁 E:階段 R:床 V:壁のマスを編集(3x3グリッドを開閉) F:撃つ / G:リロード (木材を消費。木を撃つと木材が手に入る)<br>最後の1人まで生き残れ!ストームに注意</div></div>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -85,7 +85,7 @@ function addBox(w,h,d,x,y,z,color,opts={}){
 function removeObs(o){scene.remove(o.mesh);const i=obs.indexOf(o);if(i>=0)obs.splice(i,1);const j=walls.indexOf(o);if(j>=0)walls.splice(j,1)}
 function toggleWall(o){const m=o.mesh.material,i=obs.indexOf(o);if(o.open){o.open=false;if(i<0)obs.push(o);m.transparent=false;m.opacity=1;m.color.setHex(0xc9a66b)}else{o.open=true;if(i>=0)obs.splice(i,1);m.transparent=true;m.opacity=.25;m.color.setHex(0x66ccff)}}
 const editRay=new THREE.Raycaster();
-function editWall(){if(zeroB&&false)return;editRay.setFromCamera(new THREE.Vector2(0,0),cam);editRay.far=14;const hit=editRay.intersectObjects(walls.map(w=>w.mesh),false)[0];if(!hit){feed('編集: 壁にエイムして V');return}const o=walls.find(w=>w.mesh===hit.object);if(!o)return;toggleWall(o);feed(o.open?'壁を開けた(ドア)':'壁を閉じた');if(online.on)netSend({t:'ed',id:o.id})}
+function editWall(){if(zeroB&&false)return;editRay.setFromCamera(new THREE.Vector2(0,0),cam);editRay.far=14;const hit=editRay.intersectObjects(walls.map(w=>w.mesh),false)[0];if(!hit){feed('編集: 壁のマスにエイムして V');return}const o=walls.find(w=>w.mesh===hit.object);if(!o)return;toggleWall(o);feed(o.open?'マスを開けた':'マスを閉じた');if(online.on)netSend({t:'ed',id:o.id})}
 // buildings
 const winGeo=new THREE.BoxGeometry(1.6,1.8,.12),winMat=new THREE.MeshLambertMaterial({color:0x7fb3d6,emissive:0x16303f});
 const frameGeo=new THREE.BoxGeometry(1.9,2.1,.1),frameMat=new THREE.MeshLambertMaterial({color:0xf2f2f2});
@@ -450,7 +450,14 @@ function buildAt(type,pos,yaw,id){
   const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
   const p=pos.clone().addScaledVector(f,3.5);
   let o;
-  if(type==='wall'){o=addBox(5,4,.4,p.x,pos.y+2,p.z,0xc9a66b,{hp:150});o.id=id;walls.push(o);
+  if(type==='wall'&&String(id).charAt(0)!=='k'){
+    const cw=5/3,ch=4/3,cs=Math.abs(Math.cos(yaw)),sn=Math.abs(Math.sin(yaw)),dx=Math.cos(yaw),dz=-Math.sin(yaw);
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+      const c=addBox(cw,ch,.4,p.x+dx*(i-1)*cw,pos.y+ch*(j+.5),p.z+dz*(i-1)*cw,0xc9a66b,{hp:150});c.id=id+'c'+i+j;walls.push(c);
+      c.mesh.rotation.y=yaw;c.rot=yaw;c.hw=cw/2*cs+.2*sn;c.hd=cw/2*sn+.2*cs;
+    }
+  }
+  else if(type==='wall'){o=addBox(5,4,.4,p.x,pos.y+2,p.z,0xc9a66b,{hp:150});o.id=id;
     o.mesh.rotation.y=yaw;o.rot=yaw;o.hw=2.5*Math.abs(Math.cos(yaw))+.2*Math.abs(Math.sin(yaw));o.hd=2.5*Math.abs(Math.sin(yaw))+.2*Math.abs(Math.cos(yaw));}
   else if(type==='stairs'){
     const ax=Math.abs(f.x)>Math.abs(f.z);const sx=ax?Math.sign(f.x):0,sz=ax?0:Math.sign(f.z);
