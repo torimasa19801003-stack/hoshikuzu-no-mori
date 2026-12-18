@@ -104,8 +104,9 @@ function startEdit(){
   cam.updateMatrixWorld(true);walls.forEach(w=>w.mesh.updateMatrixWorld(true));
   editRay.setFromCamera(new THREE.Vector2(0,0),cam);editRay.far=14;
   const hit=editRay.intersectObjects(walls.map(w=>w.mesh),false)[0];
-  const o=hit&&walls.find(w=>w.mesh===hit.object);
-  if(!o){feed('編集: 壁にエイムして V');return}
+  let o=hit&&walls.find(w=>w.mesh===hit.object);
+  if(!o){const dv=new THREE.Vector3();cam.getWorldDirection(dv);const cp=new THREE.Vector3();cam.getWorldPosition(cp);let best=.9;for(const w of walls){const q=bounds(w),v=new THREE.Vector3(q.x,q.y,q.z).sub(cp),d=v.length();if(d>12||d<.1)continue;const cs=v.dot(dv)/d;if(cs>best){best=cs;o=w}}}
+  if(!o){feed(walls.length?'編集: 壁に近づいて向いて V':'編集: 壁がありません(Qで建てる)');return}
   const cells=walls.filter(w=>w.grp===o.grp);
   const pend=new Array(9).fill(false);cells.forEach(c=>{pend[c.gi*3+c.gj]=!!c.open});
   const dot=Math.cos(o.rot)*Math.cos(player.yaw)+Math.sin(o.rot)*Math.sin(player.yaw);
