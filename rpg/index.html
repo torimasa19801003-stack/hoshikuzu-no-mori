@@ -26,11 +26,22 @@
   button:hover:not(:disabled), button:focus-visible { background: #ffd84d; color: #070709; }
   button:disabled { opacity: .4; cursor: default; }
   .center { text-align: center; margin-top: 8px; }
+  [hidden] { display: none !important; }
+  #map { width: 100%; display: block; border: 3px solid #f7f7ed; background: #000; touch-action: manipulation; }
+  .pad { text-align: center; margin: 6px 0; }
+  .pad button { width: 64px; margin: 2px; }
 </style>
 </head>
 <body>
 <main class="shell">
-  <div id="stage" class="stage"><div class="hero">🧙</div><div id="enemySprite" class="sprite"></div></div>
+  <div id="mapView">
+    <canvas id="map" width="720" height="432"></canvas>
+    <div class="pad" aria-label="Controls">
+      <button data-d="up">▲</button><br>
+      <button data-d="left">◀</button><button data-d="down">▼</button><button data-d="right">▶</button>
+    </div>
+  </div>
+  <div id="stage" class="stage" hidden><div class="hero">🧙</div><div id="enemySprite" class="sprite"></div></div>
   <div class="bars">
     <div class="panel">
       <div id="heroName"></div>
@@ -45,7 +56,7 @@
     </div>
   </div>
   <div id="log" class="log" aria-live="polite"></div>
-  <div class="cmds">
+  <div class="cmds" id="cmds" hidden>
     <button id="bAttack">⚔ こうげき</button>
     <button id="bSkill">✨ スキル(MP4)</button>
     <button id="bGuard">🛡 ぼうぎょ</button>
@@ -56,19 +67,55 @@
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const ENEMIES = [
-    { name: "ミドリスライム", icon: "🟢", hp: 30, atk: 7, def: 0, exp: 12 },
-    { name: "のうさぎ", icon: "🐇", hp: 40, atk: 9, def: 1, exp: 18 },
-    { name: "もりオオカミ", icon: "🐺", hp: 60, atk: 12, def: 2, exp: 30 },
-    { name: "どくグモ", icon: "🕷", hp: 75, atk: 14, def: 3, exp: 40 },
-    { name: "あらくれイノシシ", icon: "🐗", hp: 100, atk: 17, def: 4, exp: 60 },
-    { name: "森の主 ダイアベア", icon: "🐻", hp: 170, atk: 18, def: 5, exp: 200, boss: true },
+  const ENEMY = {
+    s: { name: "ミドリスライム", icon: "🟢", hp: 30, atk: 7, def: 0, exp: 12 },
+    r: { name: "のうさぎ", icon: "🐇", hp: 40, atk: 9, def: 1, exp: 18 },
+    w: { name: "もりオオカミ", icon: "🐺", hp: 60, atk: 12, def: 2, exp: 30 },
+    d: { name: "どくグモ", icon: "🕷", hp: 75, atk: 14, def: 3, exp: 40 },
+    b: { name: "あらくれイノシシ", icon: "🐗", hp: 100, atk: 17, def: 4, exp: 60 },
+    B: { name: "森の主 ダイアベア", icon: "🐻", hp: 170, atk: 18, def: 5, exp: 200, boss: true },
+  };
+  // # 木  . 草地(エンカウント)  T 宝箱  H 回復の泉  < > 出入口  s r w d b 見えている敵  B ボス
+  const AREAS = [
+    { name: "はじまりの森", pool: "sr", rate: 0.1, start: [1, 1], map: [
+      "###############",
+      "#...r.....#...#",
+      "#.###.###.#.T.#",
+      "#.#.......#...#",
+      "#.#.#####...#.#",
+      "#...#H..#.###.#",
+      "#.###...#.....#",
+      "#.....s...#..>#",
+      "###############"] },
+    { name: "ふかい森", pool: "wdb", rate: 0.13, start: [1, 1], map: [
+      "###############",
+      "#<....#...T...#",
+      "#.###.#.#####.#",
+      "#.#...#.#...#.#",
+      "#.#.###.#.d.#.#",
+      "#.#.....#.###.#",
+      "#.#####.#.....#",
+      "#...H.w.###.#>#",
+      "###############"] },
+    { name: "ダイアベアのほら", pool: "db", rate: 0.15, start: [1, 1], map: [
+      "###############",
+      "#<............#",
+      "#####.#######.#",
+      "#T............#",
+      "#########.#####",
+      "###H......B.T.#",
+      "###############"] },
   ];
-  const SKILL_COST = 4;
+  const CHESTS = {
+    "0,12,2": { text: "やくそうを 3こ みつけた!", fn: (p) => { p.herbs += 3; } },
+    "1,10,1": { text: "ふしぎな実を みつけた! けいけんち +40", fn: (p) => { p.exp += 40; return levelUp(p); } },
+    "2,1,3": { text: "ちからの実を みつけた! こうげき +2 やくそう +2", fn: (p) => { p.atk += 2; p.herbs += 2; } },
+    "2,12,5": { text: "森のたからを てにいれた! こうげき +3 ぼうぎょ +2", fn: (p) => { p.atk += 3; p.def += 2; } },
+  };
+  const SKILL_COST = 4, TILE = 48, COLS = 15, ROWS = 9;
   const expToNext = (lv) => 20 + (lv - 1) * 15 + (lv - 1) ** 2 * 3;
   const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
   const newPlayer = () => ({ lv: 1, exp: 0, maxHp: 40, hp: 40, maxMp: 10, mp: 10, atk: 10, def: 3, herbs: 3 });
 
   function levelUp(p) {
@@ -83,13 +130,49 @@
     }
     return msgs;
   }
-
   const calcDamage = (atk, def, mult = 1) =>
     Math.max(1, Math.round((atk * mult - def) * (0.85 + Math.random() * 0.3)));
 
-  let p, stage, enemy, guarding, busy, over, lastLines = [];
+  let p, area, pos, mode, taken, enemy, encounter, guarding, busy, over, cleared, moveLock, lastLines = [];
+  const canvas = $("map"), ctx = canvas.getContext("2d");
 
   function log(...lines) { lastLines = lines; $("log").innerHTML = lines.join("<br>"); }
+
+  function tileAt(a, x, y) {
+    const row = AREAS[a].map[y];
+    return row && x >= 0 && x < COLS ? row[x] : "#";
+  }
+  const key = (a, x, y) => `${a},${x},${y}`;
+  // 取得済みの宝箱・倒した敵は草地として扱う
+  function tile(a, x, y) {
+    const t = tileAt(a, x, y);
+    return taken.has(key(a, x, y)) && "TsrwdbB".includes(t) ? "." : t;
+  }
+
+  function drawMap() {
+    const m = AREAS[area];
+    ctx.font = "34px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const dark = area === 2;
+    for (let y = 0; y < ROWS - (area === 2 ? 2 : 0); y++) for (let x = 0; x < COLS; x++) {
+      const t = tile(area, x, y), px = x * TILE, py = y * TILE;
+      ctx.fillStyle = t === "#" ? (dark ? "#1a1420" : "#123018") : (dark ? "#3a2a2a" : (area === 1 ? "#244a2a" : "#2f6a38"));
+      ctx.fillRect(px, py, TILE, TILE);
+      const icon = { "#": dark ? "🪨" : "🌲", T: "📦", H: "⛲", "<": "🚪", ">": "🚪", B: "🐻" }[t] || (ENEMY[t] && ENEMY[t].icon);
+      if (icon) ctx.fillText(icon, px + TILE / 2, py + TILE / 2 + 2);
+    }
+    ctx.fillText("🧙", pos.x * TILE + TILE / 2, pos.y * TILE + TILE / 2 + 2);
+    ctx.fillStyle = "#000a"; ctx.fillRect(0, 0, 230, 28);
+    ctx.fillStyle = "#f7f7ed"; ctx.font = "16px monospace"; ctx.textAlign = "left";
+    ctx.fillText(`エリア${area + 1}: ${m.name}`, 8, 15);
+  }
+
+  function setMode(m) {
+    mode = m;
+    $("mapView").hidden = m !== "map";
+    $("stage").hidden = m === "map";
+    $("cmds").hidden = m === "map";
+    $("enemyName").parentElement.style.visibility = m === "map" ? "hidden" : "visible";
+  }
 
   function render() {
     $("heroName").textContent = `ゆうしゃ Lv${p.lv}`;
@@ -99,26 +182,71 @@
     $("hpText").textContent = `HP ${p.hp} / ${p.maxHp}`;
     $("mpText").textContent = `MP ${p.mp} / ${p.maxMp}`;
     $("xpText").textContent = `EXP ${p.exp} / ${expToNext(p.lv)}`;
-    $("enemyName").textContent = enemy.name;
-    $("ehpBar").style.width = `${Math.max(0, enemy.hp) / enemy.maxHp * 100}%`;
-    $("ehpText").textContent = `HP ${Math.max(0, enemy.hp)} / ${enemy.maxHp}`;
-    $("stageText").textContent = `バトル ${stage + 1} / ${ENEMIES.length}${enemy.boss ? "  【BOSS】" : ""}`;
     $("herbCount").textContent = p.herbs;
+    if (enemy) {
+      $("enemyName").textContent = enemy.name;
+      $("ehpBar").style.width = `${Math.max(0, enemy.hp) / enemy.maxHp * 100}%`;
+      $("ehpText").textContent = `HP ${Math.max(0, enemy.hp)} / ${enemy.maxHp}`;
+      $("stageText").textContent = enemy.boss ? "【BOSS】" : "";
+    }
     const off = busy || over;
     $("bAttack").disabled = off;
     $("bGuard").disabled = off;
     $("bSkill").disabled = off || p.mp < SKILL_COST;
     $("bItem").disabled = off || p.herbs < 1 || p.hp === p.maxHp;
+    if (mode === "map") drawMap();
   }
 
-  function startBattle() {
-    enemy = { ...ENEMIES[stage], maxHp: ENEMIES[stage].hp };
-    guarding = false; busy = false; over = false;
+  function enterArea(a, x, y) {
+    area = a; pos = { x, y };
+    log(`${AREAS[a].name}に はいった。`, "やじるし / WASD / タップで あるこう。");
+    render();
+  }
+
+  function startBattle(def, enc) {
+    enemy = { ...def, maxHp: def.hp };
+    encounter = enc; guarding = false; busy = false; over = false;
     $("enemySprite").textContent = enemy.icon;
     $("enemySprite").className = "sprite" + (enemy.boss ? " boss" : "");
     $("stage").className = "stage" + (enemy.boss ? " boss" : "");
     $("bNext").hidden = true;
+    setMode("battle");
     log(enemy.boss ? `ボス ${enemy.name} があらわれた!` : `${enemy.name}があらわれた!`, "どうする?");
+    render();
+  }
+
+  function step(dx, dy) {
+    if (mode !== "map" || moveLock) return;
+    const nx = pos.x + dx, ny = pos.y + dy;
+    const t = tile(area, nx, ny);
+    if (t === "#") return;
+    const k = key(area, nx, ny);
+    if (ENEMY[t]) {
+      pos = { x: pos.x, y: pos.y };
+      if (t === "B") log("ボスの まえに たちはだかった!");
+      return startBattle(ENEMY[t], { k, fixed: true, boss: t === "B" });
+    }
+    pos = { x: nx, y: ny };
+    if (t === "T") {
+      const c = CHESTS[k];
+      taken.add(k);
+      const extra = c.fn(p) || [];
+      log("たからばこを あけた!", c.text, ...extra);
+    } else if (t === "H") {
+      p.hp = p.maxHp; p.mp = p.maxMp;
+      log("いやしの泉だ。HPとMPが ぜんかいふくした!");
+    } else if (t === ">" || t === "<") {
+      const to = area + (t === ">" ? 1 : -1);
+      const back = t === ">" ? "<" : ">";
+      const row = AREAS[to].map.findIndex((r) => r.includes(back));
+      return enterArea(to, AREAS[to].map[row].indexOf(back), row);
+    } else if (t === "." && Math.random() < AREAS[area].rate) {
+      const pool = AREAS[area].pool;
+      render();
+      return startBattle(ENEMY[pool[rand(0, pool.length - 1)]], { fixed: false });
+    } else {
+      log(`${AREAS[area].name}`);
+    }
     render();
   }
 
@@ -128,7 +256,7 @@
   }
 
   async function playerAct(kind) {
-    if (busy || over) return;
+    if (busy || over || mode !== "battle") return;
     busy = true; guarding = false; render();
     if (kind === "attack" || kind === "skill") {
       const lines = [];
@@ -182,21 +310,20 @@
     p.exp += enemy.exp;
     lines.push(...levelUp(p));
     over = true;
-    if (stage === ENEMIES.length - 1) {
-      lines.push("森に へいわが もどった! ゲームクリア!");
-      $("bNext").textContent = "もういちど あそぶ";
-    } else {
-      p.herbs++; lines.push("やくそうを 1こ ひろった。");
-      $("bNext").textContent = "つぎへ";
+    if (encounter.fixed) taken.add(encounter.k);
+    if (encounter.boss) {
+      cleared = true;
+      lines.push("森に へいわが もどった! 奥の宝箱を あけにいこう。");
     }
     log(...lines); render();
+    $("bNext").textContent = "マップにもどる";
     $("bNext").hidden = false;
   }
 
   function lose(lines) {
     over = true;
     log(...lines, "ゆうしゃは たおれてしまった...");
-    $("bNext").textContent = "さいしょから(レベルはそのまま)";
+    $("bNext").textContent = "森の入口で めざめる(レベルはそのまま)";
     $("bNext").hidden = false;
     render();
   }
@@ -206,12 +333,42 @@
   $("bGuard").onclick = () => playerAct("guard");
   $("bItem").onclick = () => playerAct("item");
   $("bNext").onclick = () => {
-    if (p.hp <= 0) { p.hp = p.maxHp; p.mp = p.maxMp; p.herbs += 2; stage = 0; startBattle(); return; }
-    if (stage === ENEMIES.length - 1) { init(); return; }
-    stage++; startBattle();
+    $("bNext").hidden = true;
+    enemy = null;
+    setMode("map");
+    if (p.hp <= 0) {
+      p.hp = p.maxHp; p.mp = p.maxMp; p.herbs += 2;
+      enterArea(0, ...AREAS[0].start);
+    } else {
+      log("たたかいは おわった。", "たんさくを つづけよう。");
+      render();
+    }
   };
 
-  function init() { p = newPlayer(); stage = 0; startBattle(); }
+  const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  const KEYS = { ArrowUp: "up", w: "up", ArrowDown: "down", s: "down", ArrowLeft: "left", a: "left", ArrowRight: "right", d: "right" };
+  document.addEventListener("keydown", (e) => {
+    const d = KEYS[e.key];
+    if (!d || mode !== "map") return;
+    e.preventDefault();
+    step(...DIRS[d]);
+  });
+  document.querySelectorAll(".pad button").forEach((b) => {
+    b.onclick = () => step(...DIRS[b.dataset.d]);
+  });
+  canvas.addEventListener("pointerdown", (e) => {
+    const r = canvas.getBoundingClientRect();
+    const dx = (e.clientX - r.left) / r.width * canvas.width - (pos.x + 0.5) * TILE;
+    const dy = (e.clientY - r.top) / r.height * canvas.height - (pos.y + 0.5) * TILE;
+    step(...(Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]));
+  });
+
+  function init() {
+    p = newPlayer(); taken = new Set(); enemy = null; cleared = false; busy = false; over = false;
+    setMode("map");
+    enterArea(0, ...AREAS[0].start);
+  }
+  window.__rpg = { AREAS, ENEMY, step, get state() { return { p, area, pos, mode, taken, cleared, over }; }, init };
   init();
 })();
 </script>
