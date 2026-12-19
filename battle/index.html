@@ -10,7 +10,7 @@ html,body{margin:0;overflow:hidden;background:#000;font-family:sans-serif;color:
 #mat{position:absolute;right:20px;bottom:20px;font-size:20px;text-shadow:0 0 4px #000}
 #msg{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#000a;font-size:22px;text-align:center;line-height:1.7}
 #msg h1{font-size:48px;margin:0}
-#flash{position:absolute;inset:0;background:red;opacity:0;transition:opacity .3s}
+#flash{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 45%,rgba(200,0,0,.55) 78%,rgba(140,0,0,.9) 100%);opacity:0;transition:opacity 1s ease-out;pointer-events:none}
 @keyframes vp{from{transform:scale(1)}to{transform:scale(1.12)}}</style></head><body>
 <div id="hud"><div id="flash"></div><div id="cross"></div><div id="dmg" style="position:absolute;left:50%;top:55%;transform:translateX(-50%);font-size:30px;font-weight:bold;opacity:0;text-shadow:0 0 4px #000"></div><div id="hp"><div id="hpb"></div></div>
 <div id="scope" style="display:none;position:absolute;inset:0;background:radial-gradient(circle at center,transparent 0,transparent 28%,#000 29%)"><div style="position:absolute;left:0;right:0;top:50%;height:1px;background:#000"></div><div style="position:absolute;top:0;bottom:0;left:50%;width:1px;background:#000"></div></div>
@@ -498,7 +498,7 @@ function lobbyUpdate(dt){
   optPads.forEach((p,i)=>p.m.material.color.setHex(i===botOpt?0xffee33:0x886622));
   startPad.scale.setScalar(1+Math.sin(t*4)*.04);
   rankPad.material.color.setHex(rankOn?0xff3355:0x663399);zbPad.material.color.setHex(zeroB?0x33aaff:0x445566);pvPad.material.color.setHex(privM?0xff66cc:0x554455);prPad.material.color.setHex(practice?0xffcc33:0x445544);
-  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🔒 プライベート(Pキー/パッド): ${privM?'ON (ボット無し・オンラインの参加者だけで最後の1人を決める)':'OFF'}<br>🛠 編集練習(Tキー/パッド・オフライン専用): ${practice?'ON (敵なし・木材無限 / BackSpaceでロビーへ)':'OFF'}<br>🧱 ゼロビルド: ${zeroB?'ON (建築禁止)':'OFF'} (Zキーかパッドで切替${online.on?' / 開始時はホストの設定が全員に適用':''})<br>🏆 ${rankText(rankPts)}<br><span style="font-size:12px;color:#8f8">版 12/18-N (壁は1マス壊れたら全壊 / 長押しでなぞったマスが開く)</span><br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
+  lobbyHud.innerHTML=(online.on?`🌐 ${MODEN}部屋 ${ROOM} (${online.status}) ${Object.keys(remotes).length?'チームメイト参加済み!':`チームメイト待ち (${Object.keys(remotes).length+1}/${MODE}人)`}<br><span style="font-size:16px">友達にこのURLを送る: ${netLink()}</span><br>${online.host?(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`緑のパッドかEnterで開始 / ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`):'ホストの開始を待っています…'}<br><span style="font-size:13px;color:#aaa">${(online.dbg||[]).join(' / ')}</span>`:(startHold>0?`出発まで ${(1.5-startHold).toFixed(1)}s`:`ボット数: ${BOT_OPTS[botOpt].n}(${BOT_OPTS[botOpt].c}体 + ボス4体)`))+`<br>🔒 プライベート(Pキー/パッド): ${privM?'ON (ボット無し・オンラインの参加者だけで最後の1人を決める)':'OFF'}<br>🛠 編集練習(Tキー/パッド・オフライン専用): ${practice?'ON (敵なし・木材無限 / BackSpaceでロビーへ)':'OFF'}<br>🧱 ゼロビルド: ${zeroB?'ON (建築禁止)':'OFF'} (Zキーかパッドで切替${online.on?' / 開始時はホストの設定が全員に適用':''})<br>🏆 ${rankText(rankPts)}<br><span style="font-size:12px;color:#8f8">版 12/18-O (壁は1マス壊れたら全壊 / 長押しでなぞったマスが開く)</span><br><span style="color:${rankOn?'#f66':'#aaa'}">RANK ${rankOn?'ON (ボット強化 / ポイント変動)':'OFF'}</span>`;
   cam.position.set(lp.x,1.7,lp.z);cam.rotation.set(-player.pitch,player.yaw,0,'YXZ');cam.updateMatrixWorld();
   ren.render(lobbyScene,cam);
 }
@@ -688,7 +688,7 @@ function damage(e,d,by){
   if(e.remote){netSend({t:'hit',to:e.id,d});return}
   if(online.on&&!online.host&&e!==player){netSend({t:'bh',i:bots.indexOf(e),d});return}
   e.hp-=d;
-  if(e===player){$('flash').style.opacity=.5;setTimeout(()=>$('flash').style.opacity=0,120)}
+  if(e===player){const f=$('flash');f.style.transition='none';f.style.opacity=Math.min(1,.45+d/60);void f.offsetWidth;f.style.transition='opacity 1.2s ease-out';f.style.opacity=0}
   if(e.hp<=0&&e.alive){
     e.alive=false;e.mesh.visible=false;
     if(by&&by!==e){by.kills++;if(by===player){feed(e.boss?`${e.name}撃破! 特別武器ドロップ (${player.kills})`:`キル! (${player.kills})`)}
