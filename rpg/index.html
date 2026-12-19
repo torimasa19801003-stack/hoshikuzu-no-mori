@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>星屑の森 - ボスバトル</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: linear-gradient(160deg, #05050a, #17131f); color: #f7f7ed; font-family: "DotGothic16", monospace; }
+  .shell { width: min(720px, 96vw); padding: 12px 0; }
+  .stage { position: relative; height: 260px; border: 3px solid #f7f7ed; background: linear-gradient(#10243a, #1d3a2a 70%, #2a4a2e); display: flex; align-items: center; justify-content: space-around; overflow: hidden; }
+  .stage.boss { background: linear-gradient(#2a0f1f, #3a1d1d 70%, #4a2a2a); }
+  .sprite { font-size: 96px; transition: transform .2s, opacity .6s; }
+  .sprite.boss { font-size: 130px; }
+  .sprite.hit { transform: translateX(10px) scale(.92); filter: brightness(2); }
+  .sprite.dead { opacity: 0; transform: translateY(30px); }
+  .hero { font-size: 72px; }
+  .bars { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0; }
+  .panel { flex: 1; border: 2px solid #f7f7ed; padding: 8px 10px; font-size: 14px; line-height: 1.6; }
+  .bar { height: 10px; background: #333; margin: 2px 0 4px; }
+  .bar > i { display: block; height: 100%; width: 100%; transition: width .3s; }
+  .hp > i { background: #ffd84d; } .mp > i { background: #4da6ff; } .xp > i { background: #6be07a; } .ehp > i { background: #ff344f; }
+  .log { border: 2px solid #f7f7ed; min-height: 84px; padding: 8px 10px; font-size: 15px; line-height: 1.6; }
+  .cmds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+  button { font: inherit; font-size: 16px; padding: 10px 4px; color: #f7f7ed; background: #070709; border: 2px solid #f7f7ed; cursor: pointer; }
+  button:hover:not(:disabled), button:focus-visible { background: #ffd84d; color: #070709; }
+  button:disabled { opacity: .4; cursor: default; }
+  .center { text-align: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main class="shell">
+  <div id="stage" class="stage"><div class="hero">🧙</div><div id="enemySprite" class="sprite"></div></div>
+  <div class="bars">
+    <div class="panel">
+      <div id="heroName"></div>
+      <div class="bar hp"><i id="hpBar"></i></div><div id="hpText"></div>
+      <div class="bar mp"><i id="mpBar"></i></div><div id="mpText"></div>
+      <div class="bar xp"><i id="xpBar"></i></div><div id="xpText"></div>
+    </div>
+    <div class="panel">
+      <div id="enemyName"></div>
+      <div class="bar ehp"><i id="ehpBar"></i></div><div id="ehpText"></div>
+      <div id="stageText"></div>
+    </div>
+  </div>
+  <div id="log" class="log" aria-live="polite"></div>
+  <div class="cmds">
+    <button id="bAttack">⚔ こうげき</button>
+    <button id="bSkill">✨ スキル(MP4)</button>
+    <button id="bGuard">🛡 ぼうぎょ</button>
+    <button id="bItem">🌿 やくそう(<span id="herbCount"></span>)</button>
+  </div>
+  <div class="center"><button id="bNext" hidden>つぎへ</button></div>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const ENEMIES = [
+    { name: "ミドリスライム", icon: "🟢", hp: 30, atk: 7, def: 0, exp: 12 },
+    { name: "のうさぎ", icon: "🐇", hp: 40, atk: 9, def: 1, exp: 18 },
+    { name: "もりオオカミ", icon: "🐺", hp: 60, atk: 12, def: 2, exp: 30 },
+    { name: "どくグモ", icon: "🕷", hp: 75, atk: 14, def: 3, exp: 40 },
+    { name: "あらくれイノシシ", icon: "🐗", hp: 100, atk: 17, def: 4, exp: 60 },
+    { name: "森の主 ダイアベア", icon: "🐻", hp: 170, atk: 18, def: 5, exp: 200, boss: true },
+  ];
+  const SKILL_COST = 4;
+  const expToNext = (lv) => 20 + (lv - 1) * 15 + (lv - 1) ** 2 * 3;
+  const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  const newPlayer = () => ({ lv: 1, exp: 0, maxHp: 40, hp: 40, maxMp: 10, mp: 10, atk: 10, def: 3, herbs: 3 });
+
+  function levelUp(p) {
+    const msgs = [];
+    while (p.exp >= expToNext(p.lv)) {
+      p.exp -= expToNext(p.lv);
+      p.lv++;
+      const g = { hp: rand(6, 9), mp: rand(2, 3), atk: rand(2, 3), def: rand(1, 2) };
+      p.maxHp += g.hp; p.maxMp += g.mp; p.atk += g.atk; p.def += g.def;
+      p.hp = p.maxHp; p.mp = p.maxMp;
+      msgs.push(`レベルアップ! Lv${p.lv} (HP+${g.hp} MP+${g.mp} こうげき+${g.atk} ぼうぎょ+${g.def})`);
+    }
+    return msgs;
+  }
+
+  const calcDamage = (atk, def, mult = 1) =>
+    Math.max(1, Math.round((atk * mult - def) * (0.85 + Math.random() * 0.3)));
+
+  let p, stage, enemy, guarding, busy, over, lastLines = [];
+
+  function log(...lines) { lastLines = lines; $("log").innerHTML = lines.join("<br>"); }
+
+  function render() {
+    $("heroName").textContent = `ゆうしゃ Lv${p.lv}`;
+    $("hpBar").style.width = `${p.hp / p.maxHp * 100}%`;
+    $("mpBar").style.width = `${p.mp / p.maxMp * 100}%`;
+    $("xpBar").style.width = `${p.exp / expToNext(p.lv) * 100}%`;
+    $("hpText").textContent = `HP ${p.hp} / ${p.maxHp}`;
+    $("mpText").textContent = `MP ${p.mp} / ${p.maxMp}`;
+    $("xpText").textContent = `EXP ${p.exp} / ${expToNext(p.lv)}`;
+    $("enemyName").textContent = enemy.name;
+    $("ehpBar").style.width = `${Math.max(0, enemy.hp) / enemy.maxHp * 100}%`;
+    $("ehpText").textContent = `HP ${Math.max(0, enemy.hp)} / ${enemy.maxHp}`;
+    $("stageText").textContent = `バトル ${stage + 1} / ${ENEMIES.length}${enemy.boss ? "  【BOSS】" : ""}`;
+    $("herbCount").textContent = p.herbs;
+    const off = busy || over;
+    $("bAttack").disabled = off;
+    $("bGuard").disabled = off;
+    $("bSkill").disabled = off || p.mp < SKILL_COST;
+    $("bItem").disabled = off || p.herbs < 1 || p.hp === p.maxHp;
+  }
+
+  function startBattle() {
+    enemy = { ...ENEMIES[stage], maxHp: ENEMIES[stage].hp };
+    guarding = false; busy = false; over = false;
+    $("enemySprite").textContent = enemy.icon;
+    $("enemySprite").className = "sprite" + (enemy.boss ? " boss" : "");
+    $("stage").className = "stage" + (enemy.boss ? " boss" : "");
+    $("bNext").hidden = true;
+    log(enemy.boss ? `ボス ${enemy.name} があらわれた!` : `${enemy.name}があらわれた!`, "どうする?");
+    render();
+  }
+
+  async function hitFx() {
+    const s = $("enemySprite");
+    s.classList.add("hit"); await sleep(250); s.classList.remove("hit");
+  }
+
+  async function playerAct(kind) {
+    if (busy || over) return;
+    busy = true; guarding = false; render();
+    if (kind === "attack" || kind === "skill") {
+      const lines = [];
+      let dmg;
+      if (kind === "skill") {
+        p.mp -= SKILL_COST;
+        dmg = calcDamage(p.atk, enemy.def, 2);
+        lines.push("ゆうしゃの スターブレイド!");
+      } else {
+        const crit = Math.random() < 0.1;
+        dmg = calcDamage(p.atk, enemy.def, crit ? 1.8 : 1);
+        lines.push(crit ? "かいしんの いちげき!" : "ゆうしゃの こうげき!");
+      }
+      enemy.hp -= dmg;
+      lines.push(`${enemy.name}に ${dmg} のダメージ!`);
+      log(...lines); render(); await hitFx();
+    } else if (kind === "guard") {
+      guarding = true;
+      log("ゆうしゃは みをまもっている。");
+      await sleep(500);
+    } else if (kind === "item") {
+      const heal = Math.min(30, p.maxHp - p.hp);
+      p.herbs--; p.hp += heal;
+      log(`やくそうを つかった! HPが ${heal} かいふく!`);
+      render(); await sleep(500);
+    }
+    if (enemy.hp <= 0) return win();
+    await enemyTurn();
+  }
+
+  async function enemyTurn() {
+    await sleep(400);
+    const heavy = enemy.boss && Math.random() < 0.3;
+    let dmg = calcDamage(enemy.atk, p.def, heavy ? 1.6 : 1);
+    if (guarding) dmg = Math.max(1, Math.floor(dmg / 2));
+    p.hp = Math.max(0, p.hp - dmg);
+    const lines = [
+      heavy ? `${enemy.name}の きょうれつな ひっかき!` : `${enemy.name}の こうげき!`,
+      `ゆうしゃは ${dmg} のダメージを うけた!${guarding ? "(ぼうぎょ)" : ""}`,
+    ];
+    log(...lines); render();
+    if (p.hp <= 0) return lose(lines);
+    await sleep(500);
+    guarding = false; busy = false;
+    log(...lines, "どうする?"); render();
+  }
+
+  function win() {
+    $("enemySprite").classList.add("dead");
+    const lines = [`${enemy.name}を たおした!`, `${enemy.exp} の経験値を かくとく!`];
+    p.exp += enemy.exp;
+    lines.push(...levelUp(p));
+    over = true;
+    if (stage === ENEMIES.length - 1) {
+      lines.push("森に へいわが もどった! ゲームクリア!");
+      $("bNext").textContent = "もういちど あそぶ";
+    } else {
+      p.herbs++; lines.push("やくそうを 1こ ひろった。");
+      $("bNext").textContent = "つぎへ";
+    }
+    log(...lines); render();
+    $("bNext").hidden = false;
+  }
+
+  function lose(lines) {
+    over = true;
+    log(...lines, "ゆうしゃは たおれてしまった...");
+    $("bNext").textContent = "さいしょから(レベルはそのまま)";
+    $("bNext").hidden = false;
+    render();
+  }
+
+  $("bAttack").onclick = () => playerAct("attack");
+  $("bSkill").onclick = () => playerAct("skill");
+  $("bGuard").onclick = () => playerAct("guard");
+  $("bItem").onclick = () => playerAct("item");
+  $("bNext").onclick = () => {
+    if (p.hp <= 0) { p.hp = p.maxHp; p.mp = p.maxMp; p.herbs += 2; stage = 0; startBattle(); return; }
+    if (stage === ENEMIES.length - 1) { init(); return; }
+    stage++; startBattle();
+  };
+
+  function init() { p = newPlayer(); stage = 0; startBattle(); }
+  init();
+})();
+</script>
+</body>
+</html>
