@@ -21,7 +21,8 @@
   .bar > i { display: block; height: 100%; width: 100%; transition: width .3s; }
   .hp > i { background: #ffd84d; } .mp > i { background: #4da6ff; } .xp > i { background: #6be07a; } .ehp > i { background: #ff344f; }
   .log { border: 2px solid #f7f7ed; min-height: 84px; padding: 8px 10px; font-size: 15px; line-height: 1.6; }
-  .cmds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+  .panel #party { font-size: 12px; color: #9fe9a8; }
+  .cmds { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 8px; }
   button { font: inherit; font-size: 16px; padding: 10px 4px; color: #f7f7ed; background: #070709; border: 2px solid #f7f7ed; cursor: pointer; }
   button:hover:not(:disabled), button:focus-visible { background: #ffd84d; color: #070709; }
   button:disabled { opacity: .4; cursor: default; }
@@ -44,7 +45,7 @@
   <div id="stage" class="stage" hidden><div class="hero">🧙</div><div id="enemySprite" class="sprite"></div></div>
   <div class="bars">
     <div class="panel">
-      <div id="heroName"></div>
+      <div id="heroName"></div><div id="party"></div>
       <div class="bar hp"><i id="hpBar"></i></div><div id="hpText"></div>
       <div class="bar mp"><i id="mpBar"></i></div><div id="mpText"></div>
       <div class="bar xp"><i id="xpBar"></i></div><div id="xpText"></div>
@@ -60,6 +61,7 @@
     <button id="bAttack">⚔ こうげき</button>
     <button id="bSkill">✨ スキル(MP4)</button>
     <button id="bGuard">🛡 ぼうぎょ</button>
+    <button id="bTame">🤝 なかま</button>
     <button id="bItem">🌿 やくそう(<span id="herbCount"></span>)</button>
   </div>
   <div class="center"><button id="bNext" hidden>つぎへ</button></div>
@@ -77,31 +79,31 @@
   };
   // # 木  . 草地(エンカウント)  T 宝箱  H 回復の泉  < > 出入口  s r w d b 見えている敵  B ボス
   const AREAS = [
-    { name: "はじまりの森", pool: "sr", rate: 0.1, start: [1, 1], map: [
+    { name: "はじまりの森", start: [1, 1], map: [
       "###############",
       "#...r.....#...#",
       "#.###.###.#.T.#",
-      "#.#.......#...#",
+      "#.#...s...#...#",
       "#.#.#####...#.#",
       "#...#H..#.###.#",
-      "#.###...#.....#",
+      "#.###...#..s..#",
       "#.....s...#..>#",
       "###############"] },
-    { name: "ふかい森", pool: "wdb", rate: 0.13, start: [1, 1], map: [
+    { name: "ふかい森", start: [1, 1], map: [
       "###############",
-      "#<....#...T...#",
+      "#<....#.w.T...#",
       "#.###.#.#####.#",
-      "#.#...#.#...#.#",
+      "#.#.w.#.#...#.#",
       "#.#.###.#.d.#.#",
       "#.#.....#.###.#",
-      "#.#####.#.....#",
+      "#.#####.#..b..#",
       "#...H.w.###.#>#",
       "###############"] },
-    { name: "ダイアベアのほら", pool: "db", rate: 0.15, start: [1, 1], map: [
+    { name: "ダイアベアのほら", start: [1, 1], map: [
       "###############",
-      "#<............#",
+      "#<....d...b...#",
       "#####.#######.#",
-      "#T............#",
+      "#T....w.......#",
       "#########.#####",
       "###H......B.T.#",
       "###############"] },
@@ -112,7 +114,7 @@
     "2,1,3": { text: "ちからの実を みつけた! こうげき +2 やくそう +2", fn: (p) => { p.atk += 2; p.herbs += 2; } },
     "2,12,5": { text: "森のたからを てにいれた! こうげき +3 ぼうぎょ +2", fn: (p) => { p.atk += 3; p.def += 2; } },
   };
-  const SKILL_COST = 4, TILE = 48, COLS = 15, ROWS = 9;
+  const MAX_ALLIES = 2, SKILL_COST = 4, TILE = 48, COLS = 15, ROWS = 9;
   const expToNext = (lv) => 20 + (lv - 1) * 15 + (lv - 1) ** 2 * 3;
   const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -133,7 +135,7 @@
   const calcDamage = (atk, def, mult = 1) =>
     Math.max(1, Math.round((atk * mult - def) * (0.85 + Math.random() * 0.3)));
 
-  let p, area, pos, mode, taken, enemy, encounter, guarding, busy, over, cleared, moveLock, lastLines = [];
+  let p, area, pos, mode, taken, defeated, steps, allies, enemy, encounter, guarding, busy, over, cleared, moveLock, lastLines = [];
   const canvas = $("map"), ctx = canvas.getContext("2d");
 
   function log(...lines) { lastLines = lines; $("log").innerHTML = lines.join("<br>"); }
@@ -144,9 +146,16 @@
   }
   const key = (a, x, y) => `${a},${x},${y}`;
   // 取得済みの宝箱・倒した敵は草地として扱う
+  const RESPAWN_STEPS = 40;
+  const isMob = (t) => "srwdb".includes(t);
   function tile(a, x, y) {
     const t = tileAt(a, x, y);
-    return taken.has(key(a, x, y)) && "TsrwdbB".includes(t) ? "." : t;
+    if ("TB".includes(t) && taken.has(key(a, x, y))) return ".";
+    if (isMob(t)) {
+      const at = defeated.get(key(a, x, y));
+      if (at !== undefined && (steps - at < RESPAWN_STEPS || (a === area && pos && pos.x === x && pos.y === y))) return ".";
+    }
+    return t;
   }
 
   function drawMap() {
@@ -183,6 +192,7 @@
     $("mpText").textContent = `MP ${p.mp} / ${p.maxMp}`;
     $("xpText").textContent = `EXP ${p.exp} / ${expToNext(p.lv)}`;
     $("herbCount").textContent = p.herbs;
+    $("party").innerHTML = allies.map((a) => `${a.icon}${a.name} Lv${a.lv} HP ${a.hp}/${a.maxHp}`).join("<br>");
     if (enemy) {
       $("enemyName").textContent = enemy.name;
       $("ehpBar").style.width = `${Math.max(0, enemy.hp) / enemy.maxHp * 100}%`;
@@ -194,6 +204,7 @@
     $("bGuard").disabled = off;
     $("bSkill").disabled = off || p.mp < SKILL_COST;
     $("bItem").disabled = off || p.herbs < 1 || p.hp === p.maxHp;
+    $("bTame").disabled = off || !enemy || enemy.boss || allies.length >= MAX_ALLIES;
     if (mode === "map") drawMap();
   }
 
@@ -224,26 +235,23 @@
     if (ENEMY[t]) {
       pos = { x: pos.x, y: pos.y };
       if (t === "B") log("ボスの まえに たちはだかった!");
-      return startBattle(ENEMY[t], { k, fixed: true, boss: t === "B" });
+      return startBattle(ENEMY[t], { k, boss: t === "B" });
     }
     pos = { x: nx, y: ny };
+    steps++;
     if (t === "T") {
       const c = CHESTS[k];
       taken.add(k);
       const extra = c.fn(p) || [];
       log("たからばこを あけた!", c.text, ...extra);
     } else if (t === "H") {
-      p.hp = p.maxHp; p.mp = p.maxMp;
+      p.hp = p.maxHp; p.mp = p.maxMp; healAllies();
       log("いやしの泉だ。HPとMPが ぜんかいふくした!");
     } else if (t === ">" || t === "<") {
       const to = area + (t === ">" ? 1 : -1);
       const back = t === ">" ? "<" : ">";
       const row = AREAS[to].map.findIndex((r) => r.includes(back));
       return enterArea(to, AREAS[to].map[row].indexOf(back), row);
-    } else if (t === "." && Math.random() < AREAS[area].rate) {
-      const pool = AREAS[area].pool;
-      render();
-      return startBattle(ENEMY[pool[rand(0, pool.length - 1)]], { fixed: false });
     } else {
       log(`${AREAS[area].name}`);
     }
@@ -254,6 +262,28 @@
     const s = $("enemySprite");
     s.classList.add("hit"); await sleep(250); s.classList.remove("hit");
   }
+
+  const tameChance = () => Math.min(0.9, 0.15 + (1 - Math.max(0, enemy.hp) / enemy.maxHp) * 0.7);
+
+  function makeAlly(def) {
+    const hp = Math.round(def.hp * 0.6);
+    return { name: def.name, icon: def.icon, lv: 1, exp: 0, maxHp: hp, hp, atk: Math.round(def.atk * 0.7) + 2, def: Math.round(def.def * 0.7) + 1,
+      grow: { hp: Math.max(3, Math.round(def.hp * 0.1)), atk: Math.max(1, Math.round(def.atk * 0.12)), def: Math.max(1, Math.round(def.def * 0.15)) } };
+  }
+
+  function allyGainExp(a, exp) {
+    a.exp += exp;
+    const msgs = [];
+    while (a.exp >= expToNext(a.lv)) {
+      a.exp -= expToNext(a.lv);
+      a.lv++;
+      a.maxHp += a.grow.hp; a.atk += a.grow.atk; a.def += a.grow.def;
+      msgs.push(`${a.name}は Lv${a.lv}に あがった!`);
+    }
+    return msgs;
+  }
+
+  const healAllies = () => allies.forEach((a) => { a.hp = a.maxHp; });
 
   async function playerAct(kind) {
     if (busy || over || mode !== "battle") return;
@@ -282,21 +312,37 @@
       p.herbs--; p.hp += heal;
       log(`やくそうを つかった! HPが ${heal} かいふく!`);
       render(); await sleep(500);
+    } else if (kind === "tame") {
+      log(`${enemy.name}に てを さしのべた...`);
+      await sleep(600);
+      if (Math.random() < tameChance()) return tamed();
+      log(`${enemy.name}は まだ なついてくれない!`);
+      await sleep(500);
     }
     if (enemy.hp <= 0) return win();
+    for (const a of allies.filter((x) => x.hp > 0)) {
+      const dmg = calcDamage(a.atk, enemy.def);
+      enemy.hp -= dmg;
+      log(`${a.name}の こうげき!`, `${enemy.name}に ${dmg} のダメージ!`); render(); await hitFx();
+      if (enemy.hp <= 0) return win();
+    }
     await enemyTurn();
   }
 
   async function enemyTurn() {
     await sleep(400);
     const heavy = enemy.boss && Math.random() < 0.3;
-    let dmg = calcDamage(enemy.atk, p.def, heavy ? 1.6 : 1);
-    if (guarding) dmg = Math.max(1, Math.floor(dmg / 2));
-    p.hp = Math.max(0, p.hp - dmg);
+    const targets = [p, ...allies.filter((x) => x.hp > 0)];
+    const t = targets[rand(0, targets.length - 1)];
+    const hero = t === p;
+    let dmg = calcDamage(enemy.atk, t.def, heavy ? 1.6 : 1);
+    if (hero && guarding) dmg = Math.max(1, Math.floor(dmg / 2));
+    t.hp = Math.max(0, t.hp - dmg);
     const lines = [
       heavy ? `${enemy.name}の きょうれつな ひっかき!` : `${enemy.name}の こうげき!`,
-      `ゆうしゃは ${dmg} のダメージを うけた!${guarding ? "(ぼうぎょ)" : ""}`,
+      `${hero ? "ゆうしゃ" : t.name}は ${dmg} のダメージを うけた!${hero && guarding ? "(ぼうぎょ)" : ""}`,
     ];
+    if (!hero && t.hp === 0) lines.push(`${t.name}は うごけなくなった!`);
     log(...lines); render();
     if (p.hp <= 0) return lose(lines);
     await sleep(500);
@@ -304,24 +350,42 @@
     log(...lines, "どうする?"); render();
   }
 
-  function win() {
-    $("enemySprite").classList.add("dead");
-    const lines = [`${enemy.name}を たおした!`, `${enemy.exp} の経験値を かくとく!`];
-    p.exp += enemy.exp;
-    lines.push(...levelUp(p));
+  function endBattleUi(lines) {
     over = true;
-    if (encounter.fixed) taken.add(encounter.k);
-    if (encounter.boss) {
-      cleared = true;
-      lines.push("森に へいわが もどった! 奥の宝箱を あけにいこう。");
-    }
     log(...lines); render();
     $("bNext").textContent = "マップにもどる";
     $("bNext").hidden = false;
   }
 
+  function tamed() {
+    $("enemySprite").classList.add("dead");
+    const a = makeAlly(enemy);
+    allies.push(a);
+    defeated.set(encounter.k, steps);
+    healAllies();
+    endBattleUi([`${enemy.name}が なかまに なった!`, `${a.icon}${a.name}が パーティに くわわった!`]);
+  }
+
+  function win() {
+    $("enemySprite").classList.add("dead");
+    const lines = [`${enemy.name}を たおした!`, `${enemy.exp} の経験値を かくとく!`];
+    p.exp += enemy.exp;
+    lines.push(...levelUp(p));
+    allies.forEach((a) => lines.push(...allyGainExp(a, enemy.exp)));
+    healAllies();
+    if (encounter.boss) {
+      taken.add(encounter.k);
+      cleared = true;
+      lines.push("森に へいわが もどった! 奥の宝箱を あけにいこう。");
+    } else {
+      defeated.set(encounter.k, steps);
+    }
+    endBattleUi(lines);
+  }
+
   function lose(lines) {
     over = true;
+    healAllies();
     log(...lines, "ゆうしゃは たおれてしまった...");
     $("bNext").textContent = "森の入口で めざめる(レベルはそのまま)";
     $("bNext").hidden = false;
@@ -331,6 +395,7 @@
   $("bAttack").onclick = () => playerAct("attack");
   $("bSkill").onclick = () => playerAct("skill");
   $("bGuard").onclick = () => playerAct("guard");
+  $("bTame").onclick = () => playerAct("tame");
   $("bItem").onclick = () => playerAct("item");
   $("bNext").onclick = () => {
     $("bNext").hidden = true;
@@ -364,11 +429,11 @@
   });
 
   function init() {
-    p = newPlayer(); taken = new Set(); enemy = null; cleared = false; busy = false; over = false;
+    p = newPlayer(); taken = new Set(); defeated = new Map(); steps = 0; allies = []; enemy = null; cleared = false; busy = false; over = false;
     setMode("map");
     enterArea(0, ...AREAS[0].start);
   }
-  window.__rpg = { AREAS, ENEMY, step, get state() { return { p, area, pos, mode, taken, cleared, over }; }, init };
+  window.__rpg = { AREAS, ENEMY, step, get state() { return { allies, defeated, steps, enemy, p, area, pos, mode, taken, cleared, over }; }, init };
   init();
 })();
 </script>
