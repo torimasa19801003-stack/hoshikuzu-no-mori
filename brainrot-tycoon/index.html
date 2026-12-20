@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ブレインロット×タイクーン</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Hiragino Sans","Meiryo",sans-serif;background:linear-gradient(135deg,#1a0033,#3b0a5e,#0a2a5e);color:#fff;min-height:100vh}
+header{text-align:center;padding:14px}
+h1{margin:0;font-size:1.8rem;background:linear-gradient(90deg,#ff0,#f0f,#0ff);-webkit-background-clip:text;color:transparent}
+.stats{display:flex;justify-content:center;gap:20px;flex-wrap:wrap;font-size:1.1rem}
+.stats b{color:#ffe14d}
+main{display:grid;grid-template-columns:1fr 1.3fr;gap:16px;max-width:1000px;margin:auto;padding:12px}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+.card{background:#0006;border:2px solid #fff3;border-radius:14px;padding:12px}
+#stage{text-align:center;user-select:none}
+#hero{font-size:110px;cursor:pointer;transition:transform .05s;display:inline-block}
+#hero:active{transform:scale(.88) rotate(-6deg)}
+#farm{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;min-height:60px;font-size:28px}
+#farm span{animation:bob 1s infinite alternate}
+@keyframes bob{to{transform:translateY(-8px)}}
+.item{display:flex;align-items:center;gap:10px;padding:8px;margin:6px 0;background:#ffffff14;border-radius:10px}
+.item .e{font-size:34px}
+.item .t{flex:1;font-size:.85rem}
+.item .t b{font-size:1rem}
+button{background:#ff3d9a;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer}
+button:disabled{background:#555;cursor:not-allowed;opacity:.6}
+button.g{background:#28c76f}
+#lanewrap{max-width:1000px;margin:0 auto;padding:0 12px}
+#lane{position:relative;height:130px;overflow:hidden;border-radius:14px;border:3px solid #ffe14d;background:repeating-linear-gradient(90deg,#222 0 30px,#2e2e2e 30px 60px)}
+#lanelabel{text-align:center;font-size:.85rem;color:#ffe14d;margin:4px 0}
+.mover{position:absolute;top:10px;width:96px;height:110px;text-align:center;background:#000a;border:2px solid #fff6;border-radius:10px;cursor:pointer;font-size:.65rem;padding:2px;user-select:none}
+.mover .e{font-size:42px;line-height:50px}
+.mover.no{opacity:.55}
+.mover.rare{border-color:#4df}.mover.epic{border-color:#c6f;box-shadow:0 0 8px #c6f}.mover.leg{border-color:#ffe14d;box-shadow:0 0 12px #ffe14d}
+.pop{position:fixed;pointer-events:none;font-weight:900;color:#ffe14d;animation:up .8s forwards;text-shadow:0 0 4px #000}
+@keyframes up{to{transform:translateY(-60px);opacity:0}}
+#msg{min-height:1.4em;color:#9ff;font-size:.9rem;margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+<h1>🧠 ブレインロット×タイクーン 🐊</h1>
+<div class="stats">
+<div>💩 ロット: <b id="rot">0</b></div>
+<div>⚡ 毎秒: <b id="ps">0</b></div>
+<div>👆 クリック: <b id="cp">1</b></div>
+<div>🔁 転生: <b id="rb">0</b> (×<span id="mult">1</span>)</div>
+</div>
+</header>
+<div id="lanewrap"><div id="lane"></div><div id="lanelabel">▶ ベルトコンベア:流れてくるキャラをタップして購入!</div></div>
+<main>
+<section class="card" id="stage">
+<div id="hero">🪵</div>
+<div>タップしてロットを稼げ!</div>
+<div id="msg"></div>
+<h3>あなたの工場</h3>
+<div id="farm"></div>
+<div style="margin-top:10px">
+<button id="rebirth" class="g">🔁 転生する</button>
+<button id="reset" style="background:#666">リセット</button>
+</div>
+</section>
+<section class="card">
+<h3>アップグレード</h3>
+<div id="ups"></div>
+</section>
+</main>
+<script>
+const CH=[
+{n:"Tung Tung Tung Sahur",e:"🪵",base:15,ps:1},
+{n:"Tralalero Tralala",e:"🦈",base:100,ps:5},
+{n:"Ballerina Cappuccina",e:"☕",base:600,ps:25},
+{n:"Bombardiro Crocodilo",e:"🐊",base:3500,ps:120},
+{n:"Brr Brr Patapim",e:"🌳",base:20000,ps:600},
+{n:"Lirili Larila",e:"🐘",base:120000,ps:3000},
+{n:"Chimpanzini Bananini",e:"🍌",base:800000,ps:18000},
+{n:"La Vacca Saturno Saturnita",e:"🪐",base:6e6,ps:110000}
+];
+const UP=[
+{n:"クリック強化 ×2",e:"👆",cost:200,k:"click"},
+{n:"全体生産 ×2",e:"🏭",cost:2000,k:"all"},
+{n:"クリック強化 ×2",e:"💪",cost:25000,k:"click"},
+{n:"全体生産 ×2",e:"🚀",cost:300000,k:"all"},
+{n:"ミーム爆発 ×3",e:"💥",cost:5e6,k:"all3"}
+];
+const DEF={rot:0,own:CH.map(()=>0),ups:[],rb:0,total:0};
+let S=Object.assign({},DEF,JSON.parse(localStorage.getItem("brainrot")||"{}"));
+const $=id=>document.getElementById(id);
+const fmt=n=>n<1e3?Math.floor(n).toString():n>=1e15?n.toExponential(2):["","K","M","B","T"][Math.floor(Math.log10(n)/3)]?(n/Math.pow(10,3*Math.floor(Math.log10(n)/3))).toFixed(2)+["","K","M","B","T"][Math.floor(Math.log10(n)/3)]:n.toExponential(2);
+const mult=()=>1+S.rb*0.5;
+const upCount=k=>S.ups.filter(i=>UP[i].k===k).length;
+function allMult(){return Math.pow(2,upCount("all"))*Math.pow(3,upCount("all3"))*mult()}
+function clickPow(){return Math.pow(2,upCount("click"))*mult()*(1+ps()*0.01)}
+function ps(){return CH.reduce((a,c,i)=>a+c.ps*S.own[i],0)*allMult()}
+function cost(i){return Math.ceil(CH[i].base*Math.pow(1.15,S.own[i]))}
+function rebirthNeed(){return 1e6*Math.pow(4,S.rb)}
+function pop(x,y,t){const d=document.createElement("div");d.className="pop";d.textContent=t;d.style.left=x+"px";d.style.top=y+"px";document.body.appendChild(d);setTimeout(()=>d.remove(),800)}
+const heroes=["🪵","🦈","☕","🐊","🌳","🐘","🍌","🪐"];
+$("hero").onclick=e=>{const g=clickPow();S.rot+=g;S.total+=g;pop(e.clientX,e.clientY,"+"+fmt(g));
+ $("hero").textContent=heroes[Math.floor(Math.random()*heroes.length)];render()};
+$("rebirth").onclick=()=>{
+ if(S.total<rebirthNeed()){$("msg").textContent="転生には累計 "+fmt(rebirthNeed())+" ロットが必要!";return}
+ S={...DEF,own:CH.map(()=>0),ups:[],rb:S.rb+1,total:0};$("msg").textContent="転生!全生産+50%";save();build();render()};
+$("reset").onclick=()=>{if(confirm("全データを消す?")){S={...DEF,own:CH.map(()=>0),ups:[]};save();build();render()}};
+function build(){
+ $("ups").innerHTML="";UP.forEach((u,i)=>{const d=document.createElement("div");d.className="item";
+  d.innerHTML=`<div class="e">${u.e}</div><div class="t"><b>${u.n}</b></div><button id="u${i}"></button>`;
+  $("ups").appendChild(d);$("u"+i).onclick=()=>{if(!S.ups.includes(i)&&S.rot>=u.cost){S.rot-=u.cost;S.ups.push(i);render()}}});
+}
+function render(){
+ $("rot").textContent=fmt(S.rot);$("ps").textContent=fmt(ps());$("cp").textContent=fmt(clickPow());
+ $("rb").textContent=S.rb;$("mult").textContent=mult();
+ UP.forEach((u,i)=>{const b=$("u"+i),has=S.ups.includes(i);b.textContent=has?"購入済":"💩 "+fmt(u.cost);b.disabled=has||S.rot<u.cost});
+ const f=[];CH.forEach((c,i)=>{for(let k=0;k<Math.min(S.own[i],12);k++)f.push(`<span style="animation-delay:${(k*0.13)%1}s">${c.e}</span>`)});
+ $("farm").innerHTML=f.join("")||"(まだ誰もいない…)";
+}
+const movers=[];let spawnT=0;
+function pick(){const w=CH.map((c,i)=>1/Math.pow(2.2,i));let r=Math.random()*w.reduce((a,b)=>a+b);for(let i=0;i<w.length;i++){if((r-=w[i])<0)return i}return 0}
+function spawn(){const i=pick(),el=document.createElement("div");
+ el.className="mover "+(i>=6?"leg":i>=4?"epic":i>=2?"rare":"");
+ el.innerHTML=`<div class="e">${CH[i].e}</div><b>${CH[i].n}</b><br>💩${fmt(cost(i))} / +${fmt(CH[i].ps)}/s`;
+ const m={i,x:-100,el};
+ el.onclick=e=>{const p=cost(i);if(S.rot>=p){S.rot-=p;S.own[i]++;pop(e.clientX,e.clientY,"GET!");el.remove();movers.splice(movers.indexOf(m),1);render()}else $("msg").textContent="ロットが足りない!"};
+ $("lane").appendChild(el);movers.push(m)}
+let last=performance.now();
+setInterval(()=>{const n=performance.now(),dt=Math.min((n-last)/1000,1);last=n;const g=ps()*dt;S.rot+=g;S.total+=g;
+ spawnT-=dt;if(spawnT<=0){spawn();spawnT=1.2+Math.random()*1.2}
+ const W=$("lane").clientWidth;
+ for(let k=movers.length-1;k>=0;k--){const m=movers[k];m.x+=90*dt;m.el.style.left=m.x+"px";if(m.x>W){m.el.remove();movers.splice(k,1)}}
+ document.title="💩"+fmt(S.rot)+" ブレインロット×タイクーン";
+ $("rot").textContent=fmt(S.rot);$("ps").textContent=fmt(ps());
+ movers.forEach(m=>m.el.classList.toggle("no",S.rot<cost(m.i)));UP.forEach((u,i)=>{$("u"+i).disabled=S.ups.includes(i)||S.rot<u.cost})},100);
+setInterval(()=>{render()},1500);
+function save(){localStorage.setItem("brainrot",JSON.stringify(S))}
+setInterval(save,5000);
+build();render();
+</script>
+</body>
+</html>
