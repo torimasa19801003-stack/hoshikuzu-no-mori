@@ -33,6 +33,17 @@ button.g{background:#28c76f}
 .mover{position:absolute;top:10px;width:96px;height:110px;text-align:center;background:#000a;border:2px solid #fff6;border-radius:10px;cursor:pointer;font-size:.65rem;padding:2px;user-select:none}
 .mover .e{font-size:42px;line-height:50px}
 .mover.no{opacity:.55}
+.mover .tag{font-weight:900;color:#fff}.mover .pr{color:#ffe14d}
+.mover{height:122px}#lane{height:142px}
+.m-gold{background:linear-gradient(135deg,#7a5b00,#ffd700 50%,#7a5b00)!important;color:#000}.m-gold .tag{color:#000}
+.m-dia{background:linear-gradient(135deg,#065,#5ef 50%,#065)!important}
+.m-rainbow{background:linear-gradient(135deg,red,orange,yellow,lime,cyan,blue,violet)!important;background-size:300% 300%!important;animation:rb 2s linear infinite;color:#000}.m-rainbow .tag{color:#000}
+.m-void{background:radial-gradient(circle,#000 30%,#4a0080)!important;box-shadow:0 0 14px #a0f!important}
+@keyframes rb{50%{background-position:100% 100%}}
+#farm .m-gold{filter:drop-shadow(0 0 4px gold) sepia(1) saturate(4) hue-rotate(10deg)}
+#farm .m-dia{filter:drop-shadow(0 0 5px cyan)}
+#farm .m-rainbow{filter:drop-shadow(0 0 5px #f0f) hue-rotate(90deg)}
+#farm .m-void{filter:drop-shadow(0 0 6px #a0f) brightness(.5)}
 .mover.rare{border-color:#4df}.mover.epic{border-color:#c6f;box-shadow:0 0 8px #c6f}.mover.leg{border-color:#ffe14d;box-shadow:0 0 12px #ffe14d}
 .pop{position:fixed;pointer-events:none;font-weight:900;color:#ffe14d;animation:up .8s forwards;text-shadow:0 0 4px #000}
 @keyframes up{to{transform:translateY(-60px);opacity:0}}
@@ -46,6 +57,7 @@ button.g{background:#28c76f}
 <div>💩 ロット: <b id="rot">0</b></div>
 <div>⚡ 毎秒: <b id="ps">0</b></div>
 <div>👆 クリック: <b id="cp">1</b></div>
+<div>👥 所持: <b id="count">0</b></div>
 <div>🔁 転生: <b id="rb">0</b> (×<span id="mult">1</span>)</div>
 </div>
 </header>
@@ -76,34 +88,52 @@ const CH=[
 {n:"Brr Brr Patapim",e:"🌳",base:20000,ps:600},
 {n:"Lirili Larila",e:"🐘",base:120000,ps:3000},
 {n:"Chimpanzini Bananini",e:"🍌",base:800000,ps:18000},
-{n:"La Vacca Saturno Saturnita",e:"🪐",base:6e6,ps:110000}
+{n:"La Vacca Saturno Saturnita",e:"🪐",base:6e6,ps:110000},
+{n:"Cappuccino Assassino",e:"🥷",base:4e7,ps:650000},
+{n:"Glorbo Fruttodrillo",e:"🍉",base:3e8,ps:4e6},
+{n:"Garama and Madundung",e:"🥫",base:2.5e9,ps:3e7},
+{n:"Los Tralaleritos",e:"🎸",base:2e10,ps:2.2e8},
+{n:"Nuclearo Dinossauro",e:"🦖",base:1.8e11,ps:1.8e9},
+{n:"Dragon Cannelloni",e:"🐉",base:2e12,ps:2e10}
+];
+const MUT=[
+{n:"ノーマル",c:"",mult:1,price:1,w:70},
+{n:"ゴールド",c:"gold",mult:2,price:1.5,w:18},
+{n:"ダイヤモンド",c:"dia",mult:4,price:3,w:8},
+{n:"レインボー",c:"rainbow",mult:10,price:7,w:3},
+{n:"ブラックホール",c:"void",mult:25,price:18,w:0.7}
 ];
 const UP=[
 {n:"クリック強化 ×2",e:"👆",cost:200,k:"click"},
 {n:"全体生産 ×2",e:"🏭",cost:2000,k:"all"},
 {n:"クリック強化 ×2",e:"💪",cost:25000,k:"click"},
 {n:"全体生産 ×2",e:"🚀",cost:300000,k:"all"},
-{n:"ミーム爆発 ×3",e:"💥",cost:5e6,k:"all3"}
+{n:"ミーム爆発 ×3",e:"💥",cost:5e6,k:"all3"},
+{n:"属性運アップ(レア属性1.5倍)",e:"🍀",cost:1e6,k:"luck"},
+{n:"属性運アップ(レア属性1.5倍)",e:"🌈",cost:5e8,k:"luck"}
 ];
-const DEF={rot:0,own:CH.map(()=>0),ups:[],rb:0,total:0};
-let S=Object.assign({},DEF,JSON.parse(localStorage.getItem("brainrot")||"{}"));
+const def=()=>({rot:0,own:CH.map(()=>0),mc:{},ups:[],rb:0,total:0});
+let S=Object.assign(def(),JSON.parse(localStorage.getItem("brainrot")||"{}"));
+while(S.own.length<CH.length)S.own.push(0);
+if(!Object.keys(S.mc).length)S.own.forEach((n,i)=>{if(n)S.mc[i+"_0"]=n});
 const $=id=>document.getElementById(id);
-const fmt=n=>n<1e3?Math.floor(n).toString():n>=1e15?n.toExponential(2):["","K","M","B","T"][Math.floor(Math.log10(n)/3)]?(n/Math.pow(10,3*Math.floor(Math.log10(n)/3))).toFixed(2)+["","K","M","B","T"][Math.floor(Math.log10(n)/3)]:n.toExponential(2);
+const SUF=["","K","M","B","T","Qa","Qi","Sx"];
+const fmt=n=>{if(n<1e3)return Math.floor(n).toString();const k=Math.floor(Math.log10(n)/3);return k<SUF.length?(n/Math.pow(10,3*k)).toFixed(2)+SUF[k]:n.toExponential(2)};
 const mult=()=>1+S.rb*0.5;
 const upCount=k=>S.ups.filter(i=>UP[i].k===k).length;
 function allMult(){return Math.pow(2,upCount("all"))*Math.pow(3,upCount("all3"))*mult()}
 function clickPow(){return Math.pow(2,upCount("click"))*mult()*(1+ps()*0.01)}
-function ps(){return CH.reduce((a,c,i)=>a+c.ps*S.own[i],0)*allMult()}
-function cost(i){return Math.ceil(CH[i].base*Math.pow(1.15,S.own[i]))}
+function ps(){let s=0;for(const k in S.mc){const[i,m]=k.split("_");s+=CH[i].ps*MUT[m].mult*S.mc[k]}return s*allMult()}
+function cost(i,m=0){return Math.ceil(CH[i].base*Math.pow(1.15,S.own[i])*MUT[m].price)}
 function rebirthNeed(){return 1e6*Math.pow(4,S.rb)}
 function pop(x,y,t){const d=document.createElement("div");d.className="pop";d.textContent=t;d.style.left=x+"px";d.style.top=y+"px";document.body.appendChild(d);setTimeout(()=>d.remove(),800)}
-const heroes=["🪵","🦈","☕","🐊","🌳","🐘","🍌","🪐"];
+const heroes=CH.map(c=>c.e);
 $("hero").onclick=e=>{const g=clickPow();S.rot+=g;S.total+=g;pop(e.clientX,e.clientY,"+"+fmt(g));
  $("hero").textContent=heroes[Math.floor(Math.random()*heroes.length)];render()};
 $("rebirth").onclick=()=>{
  if(S.total<rebirthNeed()){$("msg").textContent="転生には累計 "+fmt(rebirthNeed())+" ロットが必要!";return}
- S={...DEF,own:CH.map(()=>0),ups:[],rb:S.rb+1,total:0};$("msg").textContent="転生!全生産+50%";save();build();render()};
-$("reset").onclick=()=>{if(confirm("全データを消す?")){S={...DEF,own:CH.map(()=>0),ups:[]};save();build();render()}};
+ S={...def(),rb:S.rb+1};$("msg").textContent="転生!全生産+50%";save();build();render()};
+$("reset").onclick=()=>{if(confirm("全データを消す?")){S=def();save();build();render()}};
 function build(){
  $("ups").innerHTML="";UP.forEach((u,i)=>{const d=document.createElement("div");d.className="item";
   d.innerHTML=`<div class="e">${u.e}</div><div class="t"><b>${u.n}</b></div><button id="u${i}"></button>`;
@@ -113,16 +143,20 @@ function render(){
  $("rot").textContent=fmt(S.rot);$("ps").textContent=fmt(ps());$("cp").textContent=fmt(clickPow());
  $("rb").textContent=S.rb;$("mult").textContent=mult();
  UP.forEach((u,i)=>{const b=$("u"+i),has=S.ups.includes(i);b.textContent=has?"購入済":"💩 "+fmt(u.cost);b.disabled=has||S.rot<u.cost});
- const f=[];CH.forEach((c,i)=>{for(let k=0;k<Math.min(S.own[i],12);k++)f.push(`<span style="animation-delay:${(k*0.13)%1}s">${c.e}</span>`)});
- $("farm").innerHTML=f.join("")||"(まだ誰もいない…)";
+ const f=[],keys=Object.keys(S.mc).sort((a,b)=>b.split("_")[1]-a.split("_")[1]||b.split("_")[0]-a.split("_")[0]);
+ keys.forEach(key=>{const[i,m]=key.split("_");for(let k=0;k<Math.min(S.mc[key],6);k++)f.push(`<span class="m-${MUT[m].c}" title="${MUT[m].n} ${CH[i].n} ×${S.mc[key]}" style="animation-delay:${(f.length*0.13)%1}s">${CH[i].e}</span>`)});
+ $("farm").innerHTML=f.slice(0,40).join("")||"(まだ誰もいない…)";
+ $("count").textContent=S.own.reduce((a,b)=>a+b,0);
 }
 const movers=[];let spawnT=0;
-function pick(){const w=CH.map((c,i)=>1/Math.pow(2.2,i));let r=Math.random()*w.reduce((a,b)=>a+b);for(let i=0;i<w.length;i++){if((r-=w[i])<0)return i}return 0}
-function spawn(){const i=pick(),el=document.createElement("div");
- el.className="mover "+(i>=6?"leg":i>=4?"epic":i>=2?"rare":"");
- el.innerHTML=`<div class="e">${CH[i].e}</div><b>${CH[i].n}</b><br>💩${fmt(cost(i))} / +${fmt(CH[i].ps)}/s`;
- const m={i,x:-100,el};
- el.onclick=e=>{const p=cost(i);if(S.rot>=p){S.rot-=p;S.own[i]++;pop(e.clientX,e.clientY,"GET!");el.remove();movers.splice(movers.indexOf(m),1);render()}else $("msg").textContent="ロットが足りない!"};
+function roll(w){let r=Math.random()*w.reduce((a,b)=>a+b);for(let i=0;i<w.length;i++){if((r-=w[i])<0)return i}return 0}
+const pick=()=>roll(CH.map((c,i)=>1/Math.pow(1.9,i)));
+const pickMut=()=>{const luck=Math.pow(1.5,upCount("luck"));return roll(MUT.map((m,i)=>m.w*(i?luck:1)))};
+function spawn(){const i=pick(),mu=pickMut(),el=document.createElement("div");
+ el.className="mover "+(i>=10?"leg":i>=6?"epic":i>=3?"rare":"")+" m-"+MUT[mu].c;
+ el.innerHTML=`<div class="e">${CH[i].e}</div><b>${CH[i].n}</b><br>${mu?`<span class="tag">✨${MUT[mu].n} ×${MUT[mu].mult}</span><br>`:""}<span class="pr">💩${fmt(cost(i,mu))}</span> / +${fmt(CH[i].ps*MUT[mu].mult)}/s`;
+ const m={i,mu,x:-100,el};
+ el.onclick=e=>{const p=cost(i,mu);if(S.rot>=p){S.rot-=p;S.own[i]++;const key=i+"_"+mu;S.mc[key]=(S.mc[key]||0)+1;pop(e.clientX,e.clientY,mu?MUT[mu].n+"GET!":"GET!");el.remove();movers.splice(movers.indexOf(m),1);render()}else $("msg").textContent="ロットが足りない!"};
  $("lane").appendChild(el);movers.push(m)}
 let last=performance.now();
 setInterval(()=>{const n=performance.now(),dt=Math.min((n-last)/1000,1);last=n;const g=ps()*dt;S.rot+=g;S.total+=g;
@@ -131,7 +165,7 @@ setInterval(()=>{const n=performance.now(),dt=Math.min((n-last)/1000,1);last=n;c
  for(let k=movers.length-1;k>=0;k--){const m=movers[k];m.x+=90*dt;m.el.style.left=m.x+"px";if(m.x>W){m.el.remove();movers.splice(k,1)}}
  document.title="💩"+fmt(S.rot)+" ブレインロット×タイクーン";
  $("rot").textContent=fmt(S.rot);$("ps").textContent=fmt(ps());
- movers.forEach(m=>m.el.classList.toggle("no",S.rot<cost(m.i)));UP.forEach((u,i)=>{$("u"+i).disabled=S.ups.includes(i)||S.rot<u.cost})},100);
+ movers.forEach(m=>m.el.classList.toggle("no",S.rot<cost(m.i,m.mu)));UP.forEach((u,i)=>{$("u"+i).disabled=S.ups.includes(i)||S.rot<u.cost})},100);
 setInterval(()=>{render()},1500);
 function save(){localStorage.setItem("brainrot",JSON.stringify(S))}
 setInterval(save,5000);
