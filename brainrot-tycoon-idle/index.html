@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ブレインロット・タイクーン</title>
+<style>
+*{box-sizing:border-box;user-select:none}
+body{margin:0;font-family:system-ui,"Yu Gothic",sans-serif;background:linear-gradient(135deg,#1a0033,#3b0a5c,#0a2a5c);color:#fff;min-height:100vh}
+header{text-align:center;padding:12px}
+h1{margin:0;font-size:26px;text-shadow:0 0 12px #f0f,0 0 24px #0ff}
+#cash{font-size:34px;color:#ffe14d;font-weight:bold}
+#cps{color:#9ff}
+main{display:flex;flex-wrap:wrap;gap:16px;max-width:1000px;margin:auto;padding:8px 12px}
+.col{flex:1 1 320px}
+#tap{display:block;margin:10px auto;width:200px;height:200px;border-radius:50%;border:6px solid #ff4dff;background:radial-gradient(#ffd6ff,#a020f0);font-size:90px;cursor:pointer;box-shadow:0 0 30px #f0f;transition:transform .05s}
+#tap:active{transform:scale(.92)}
+#floor{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;min-height:50px;font-size:28px;background:#0004;border-radius:10px;padding:8px}
+.card{display:flex;align-items:center;gap:10px;background:#ffffff14;border:1px solid #ffffff30;border-radius:10px;padding:8px;margin:6px 0}
+.card .e{font-size:34px;width:44px;text-align:center}
+.card .i{flex:1;font-size:13px}
+.card b{font-size:15px}
+button.buy{background:#2ecc71;color:#000;border:0;border-radius:8px;padding:8px 10px;font-weight:bold;cursor:pointer;min-width:100px}
+button.buy:disabled{background:#555;color:#999;cursor:not-allowed}
+button.reb{background:#ff9f1c}
+.pop{position:fixed;pointer-events:none;color:#ffe14d;font-weight:bold;animation:up .8s forwards;text-shadow:0 0 6px #000}
+@keyframes up{to{transform:translateY(-60px);opacity:0}}
+#foot{text-align:center;font-size:12px;opacity:.7;padding:10px}
+a{color:#9ff;cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+<h1>🧠 ブレインロット・タイクーン 🧠</h1>
+<div id="cash">$0</div>
+<div id="cps"></div>
+</header>
+<main>
+<div class="col">
+<button id="tap" title="タップで稼ぐ">🐊</button>
+<div id="tapinfo" style="text-align:center"></div>
+<h3>🏭 あなたの工場</h3>
+<div id="floor"></div>
+<div id="rebirth"></div>
+</div>
+<div class="col">
+<h3>🛒 ブレインロットを雇う</h3>
+<div id="shop"></div>
+<h3>⚡ アップグレード</h3>
+<div id="ups"></div>
+</div>
+</main>
+<div id="foot">自動セーブ中 ・ <a onclick="if(confirm('データを消しますか？')){localStorage.removeItem('brt');location.reload()}">リセット</a></div>
+<script>
+const UNITS=[
+ {n:"Tung Tung Sahur",e:"🪵",c:15,p:0.2},
+ {n:"Bombardiro Crocodilo",e:"🐊",c:100,p:1.5},
+ {n:"Tralalero Tralala",e:"🦈",c:700,p:8},
+ {n:"Cappuccino Assassino",e:"☕",c:5000,p:45},
+ {n:"Lirili Larila",e:"🐘",c:40000,p:260},
+ {n:"Ballerina Cappuccina",e:"💃",c:350000,p:1600},
+ {n:"Chimpanzini Bananini",e:"🍌",c:3e6,p:11000},
+ {n:"La Vacca Saturno Saturnita",e:"🐄",c:3e7,p:90000},
+ {n:"Los Tralaleritos",e:"👟",c:4e8,p:900000},
+];
+const UPS=[
+ {id:"tap1",n:"タップ強化 ×2",e:"👆",c:50,d:"タップ収入2倍",f:s=>s.tapMul*=2},
+ {id:"tap2",n:"タップ強化 ×3",e:"🖐️",c:2000,d:"タップ収入3倍",f:s=>s.tapMul*=3},
+ {id:"all1",n:"バイラル動画",e:"📱",c:500,d:"全体収入×2",f:s=>s.mul*=2},
+ {id:"all2",n:"TikTokで拡散",e:"🔥",c:25000,d:"全体収入×2",f:s=>s.mul*=2},
+ {id:"all3",n:"スキビディ祭り",e:"🚽",c:1e6,d:"全体収入×3",f:s=>s.mul*=3},
+ {id:"all4",n:"ミーム帝国",e:"👑",c:1e8,d:"全体収入×5",f:s=>s.mul*=5},
+];
+const def=()=>({cash:0,total:0,own:UNITS.map(()=>0),ups:[],tapMul:1,mul:1,rebirths:0,last:Date.now()});
+let S=def();
+try{const l=JSON.parse(localStorage.getItem("brt"));if(l)S=Object.assign(def(),l)}catch(e){}
+const $=id=>document.getElementById(id);
+const fmt=n=>{if(n<1000)return n<10?n.toFixed(1):Math.floor(n).toString();const u=["K","M","B","T","Qa","Qi"];let i=-1;while(n>=1000&&i<u.length-1){n/=1000;i++}return n.toFixed(2)+u[i]};
+const rebMul=()=>1+S.rebirths*0.5;
+const cost=(i)=>Math.ceil(UNITS[i].c*Math.pow(1.15,S.own[i]));
+const cps=()=>UNITS.reduce((a,u,i)=>a+u.p*S.own[i],0)*S.mul*rebMul();
+const tapVal=()=>(1+cps()*0.05)*S.tapMul*rebMul();
+function pop(x,y,t){const d=document.createElement("div");d.className="pop";d.textContent=t;d.style.left=x+"px";d.style.top=y+"px";document.body.appendChild(d);setTimeout(()=>d.remove(),800)}
+$("tap").onclick=ev=>{const v=tapVal();S.cash+=v;S.total+=v;pop(ev.clientX-10,ev.clientY-20,"+$"+fmt(v));render()};
+function buy(i){const c=cost(i);if(S.cash>=c){S.cash-=c;S.own[i]++;build()}}
+function up(i){const u=UPS[i];if(S.cash>=u.c&&!S.ups.includes(u.id)){S.cash-=u.c;S.ups.push(u.id);u.f(S);build()}}
+function rebirthGain(){return Math.floor(Math.sqrt(S.total/1e7))}
+function rebirth(){const g=rebirthGain();if(g<1)return;if(!confirm("転生しますか？ 進行状況はリセットされ、収入ボーナス+"+(g*50)+"%を得ます"))return;const r=S.rebirths+g;S=def();S.rebirths=r;build()}
+function build(){
+ $("shop").innerHTML="";UNITS.forEach((u,i)=>{const d=document.createElement("div");d.className="card";d.innerHTML=`<div class="e">${u.e}</div><div class="i"><b>${u.n}</b> ×${S.own[i]}<br>+$${fmt(u.p*S.mul*rebMul())}/秒</div>`;const b=document.createElement("button");b.className="buy";b.id="b"+i;b.onclick=()=>buy(i);d.appendChild(b);$("shop").appendChild(d)});
+ $("ups").innerHTML="";UPS.forEach((u,i)=>{if(S.ups.includes(u.id))return;const d=document.createElement("div");d.className="card";d.innerHTML=`<div class="e">${u.e}</div><div class="i"><b>${u.n}</b><br>${u.d}</div>`;const b=document.createElement("button");b.className="buy";b.id="u"+i;b.onclick=()=>up(i);d.appendChild(b);$("ups").appendChild(d)});
+ let f="";UNITS.forEach((u,i)=>{f+=u.e.repeat(Math.min(S.own[i],20))});$("floor").textContent=f||"（まだ誰もいない…タップして稼ごう！）";
+ render();
+}
+function render(){
+ $("cash").textContent="$"+fmt(S.cash);
+ $("cps").textContent="毎秒 +$"+fmt(cps())+(S.rebirths?`　🔁転生×${S.rebirths}（+${S.rebirths*50}%）`:"");
+ $("tapinfo").textContent="タップ: +$"+fmt(tapVal());
+ UNITS.forEach((u,i)=>{const b=$("b"+i);if(b){b.textContent="$"+fmt(cost(i));b.disabled=S.cash<cost(i)}});
+ UPS.forEach((u,i)=>{const b=$("u"+i);if(b){b.textContent="$"+fmt(u.c);b.disabled=S.cash<u.c}});
+ const g=rebirthGain();
+ $("rebirth").innerHTML=`<div class="card"><div class="e">🔁</div><div class="i"><b>転生</b><br>リセットして永続ボーナス+${g*50}%</div><button class="buy reb" ${g<1?"disabled":""} onclick="rebirth()">転生する</button></div>`;
+}
+let prev=Date.now();
+setInterval(()=>{const n=Date.now(),dt=(n-prev)/1000;prev=n;const v=cps()*dt;S.cash+=v;S.total+=v;render()},100);
+setInterval(()=>{S.last=Date.now();localStorage.setItem("brt",JSON.stringify(S))},5000);
+// オフライン収入(50%)
+const off=Math.min((Date.now()-S.last)/1000,86400)*cps()*0.5;
+if(off>1){S.cash+=off;S.total+=off;setTimeout(()=>alert("おかえり！放置中に $"+fmt(off)+" 稼ぎました"),200)}
+build();
+</script>
+</body>
+</html>
